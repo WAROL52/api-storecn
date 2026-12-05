@@ -113,7 +113,7 @@ export const storeMemory = apiStore.createStore(apiClientInMemory, models);
 |---|---|
 | **ApiContract** | forme et types des procédures, valeur à l'exécution |
 | **ApiClient** | appels réels ou mock, même forme que le contrat |
-| **Endpoint** | procédure avec cache : `call`, `refresh`, `getCached`, `invalidate`, `cancel`, `setData`, `customize`, `queryOptions`, `mutationOptions` |
+| **Endpoint** | procédure avec cache : `call` (lecture), `mutate` (écriture), `fetch` (lecture réseau forcée), `getCached`, `invalidate`, `cancel`, `setData`, `customize`, `queryOptions`, `mutationOptions` |
 | **Endpoint personnalisé** | `createEndpoint(nom, fn)` : logique du modèle, sans cache propre (voir §10) |
 | **Modèle** | ce que retourne la fabrique de `defineModel` |
 | **Store** | modèles liés à un client et à un `QueryClient` |
@@ -121,8 +121,9 @@ export const storeMemory = apiStore.createStore(apiClientInMemory, models);
 ## 9. Surface d'un endpoint
 
 ```ts
-endpoint.call({ input? })            // cache d'abord, réseau si absent. Mutation : optimiste puis invalidation
-endpoint.refresh({ input? })         // réseau forcé, met le cache à jour. Lecture seulement
+endpoint.call({ input? })            // lecture : cache d'abord, réseau si absent
+endpoint.mutate({ input })           // écriture : optimiste, puis invalidation du groupe
+endpoint.fetch({ input? })           // lecture : réseau forcé, met le cache à jour
 endpoint.getCached(input?)           // synchrone, cache seul, jamais de réseau. Peut renvoyer undefined
 endpoint.invalidate(input?)          // marque périmé
 endpoint.cancel(input?)              // annule les requêtes en vol
@@ -134,7 +135,7 @@ endpoint.mutationOptions({ … })      // options TanStack, pour useMutation
 
 - `input` est dans sa propre clé : `call({ input })`. Les options futures s'ajoutent à côté, sans collision.
 - `input` est optionnel si le contrat le rend optionnel : `call()` ou `getCached()` suffisent alors.
-- Une mutation n'a pas `refresh` : le type le refuse.
+- Toutes les procédures ont les mêmes options (`queryOptions` et `mutationOptions`) et les mêmes méthodes. Le mode se choisit à l'appel : `call` ou `fetch` pour lire, `mutate` pour écrire (§24).
 - Les clés de cache suivent la forme `[groupe, procédure, { input }]`, comme la clé partielle de la liste.
 
 ## 10. createEndpoint
@@ -144,7 +145,7 @@ Deux formes, distinguées par le premier argument.
 **a) Vue dérivée : `createEndpoint(parent, { select })`.**
 - Même clé que le parent, donc cache partagé : l'optimiste d'un côté se voit de l'autre.
 - Surface complète : `call`, `getCached` (synchrone, applique `select` au cache du parent), `queryOptions`.
-- Pas de `refresh` : elle lit toujours le parent.
+- Pas de `fetch` : elle lit toujours le parent.
 
 **b) Endpoint personnalisé : `createEndpoint(nom, fn)`.**
 - Clé de cache : `["<groupe>", nom, { input }]`. Le groupe vient de `defineModel`.
@@ -161,7 +162,7 @@ Le type d'un endpoint est le même que celui de `api.create` et de `customize`.
 
 ## 12. Mutations : règles
 
-1. `call` sur une mutation annule les requêtes en vol des cibles, prend un instantané, applique le patch optimiste.
+1. `mutate` annule les requêtes en vol des cibles, prend un instantané, applique le patch optimiste.
 2. `onError` restaure l'instantané **seulement si aucune autre mutation du groupe n'est en vol**. Sinon il ne touche pas au cache.
 3. `onSettled` : la dernière mutation du groupe à se terminer invalide le groupe.
 4. Invalidation par défaut : tout le groupe. `customize({ invalidates })` la remplace, `[]` la désactive.
@@ -171,7 +172,7 @@ Le type d'un endpoint est le même que celui de `api.create` et de `customize`.
 
 **Limites assumées :** si deux mutations se chevauchent et que la première échoue, l'écran garde son optimiste jusqu'à la fin de la dernière. Si le réseau est coupé, l'invalidation échoue aussi et l'écran reste faux jusqu'au prochain refetch.
 
-**Comportement voulu, à documenter :** une action qui lit `getCached()` puis appelle `remove` agit sur ce que le cache connaît, pas sur l'état du serveur. Si le serveur a changé, elle peut échouer sur un id déjà supprimé ou manquer un nouvel élément. Pour un résultat sûr, `call` est la bonne fonction.
+**Comportement voulu, à documenter :** une action qui lit `getCached()` puis appelle `remove` agit sur ce que le cache connaît, pas sur l'état du serveur. Si le serveur a changé, elle peut échouer sur un id déjà supprimé ou manquer un nouvel élément. Pour un résultat à jour, `fetch` est la bonne fonction.
 
 ## 13. Immutabilité
 
@@ -196,7 +197,7 @@ const store = apiStore.createStore(apiClient, models);
 const { todo } = store;
 
 await todo.getAll.call();
-await todo.toggle.call({ input: { id: "t1", completed: true } });
+await todo.toggle.mutate({ input: { id: "t1", completed: true } });
 todo.getAllDone.getCached();
 
 const observer = new QueryObserver(queryClient, todo.getAll.queryOptions());
@@ -231,7 +232,7 @@ B. Les appels de l'exemple doivent utiliser `call({ input: … })` partout, comm
 
 1. Renommer et réécrire le cœur autour de `ApiContract` et `ApiClient` (§3, §4).
 2. `createApiStore`, `defineModel`, `createStore` avec contrôles de type (§5, §6, §7).
-3. Endpoints : `call`, `refresh`, `getCached`, maintenance, `customize` (§9, §12).
+3. Endpoints : `call`, `mutate`, `fetch`, `getCached`, maintenance, `customize` (§9, §12, §24).
 4. `createEndpoint` : vues dérivées et endpoints personnalisés (§10, §11).
 5. Adaptateur mémoire via `createApiClient` (§4).
 6. Adaptateur oRPC via `convertOrpcClientToApiClient`, test d'intégration contre le contrat HIVELAB.
@@ -241,37 +242,37 @@ B. Les appels de l'exemple doivent utiliser `call({ input: … })` partout, comm
 
 Décisions prises à l'implémentation, à valider :
 
-1. `apiProcedure<I, O>()` déclare une **query** ; `apiMutation<I, O>()` déclare une **mutation**. Le `kind` vit dans le contrat, donc le cœur sait quelles méthodes exposer (`refresh` seulement sur les queries).
+1. (Remplacé par §24.) `apiProcedure<I, O>()` déclarait une **query** ; `apiMutation<I, O>()` une **mutation**. Il n'y a plus de `kind` : `apiMutation` est retiré.
 2. `createApiClient(contract, factory)` : `factory` ne reçoit pas de configuration en v1. Le typage vérifie le client à la compilation ; l'exécution vérifie que chaque procédure existe, et lève une erreur sinon.
 3. `createApiSlice(groupe, factory)` : typage seul, la vérification se fait dans `createApiClient`.
 4. `createState` n'est pas exposé en v1 : il dépend d'un choix de signaux (signalcn ou autre) qui n'est pas tranché.
-5. `createTempId()` : compteur par store, `tmp-1`, `tmp-2`…
+5. (Remplacé par §24.) `createTempId()` : compteur par store, désormais des nombres négatifs (`-1`, `-2`…).
 6. Un endpoint personnalisé qui reprend le nom d'une procédure du groupe, ou un nom déjà pris dans le même modèle, est refusé à `createStore`, pas à `defineModel` : la fabrique ne tourne qu'à ce moment-là.
 7. `models` est un sous-ensemble des groupes du contrat : un groupe sans modèle n'apparaît pas dans le store.
 8. `options.queryClient` est utilisé tel quel. Sans lui, un `QueryClient` neuf est créé. `queryClientOf(store)` le relit pour `StoreProvider`.
 9. `defineModel` refuse à l'exécution un groupe absent du contrat, en plus du contrôle de type.
 10. Cible TypeScript passée à ES2022 (`Object.hasOwn`), cohérent avec Node 22.18+.
 
-**Vérifié :** `tsc` propre, `biome ci` propre, 22 tests passent. Les erreurs de type attendues (groupe inconnu, clé de `models` inconnue, `refresh` sur une mutation, client incomplet) sont testées par `@ts-expect-error`, que `tsc` vérifie.
+**Vérifié à l'époque :** `tsc` propre, `biome ci` propre, 22 tests passent. Les erreurs de type attendues (groupe inconnu, clé de `models` inconnue, client incomplet) sont testées par `@ts-expect-error`, que `tsc` vérifie. Le test « `refresh` refusé sur une mutation » n'existe plus depuis §24.
 
 ## 20. Vues dérivées (implémenté)
 
 - `createEndpoint(parent, { select })` : même clé de cache que le parent. `call` passe par le parent puis applique `select`. `getCached` lit le cache du parent puis applique `select`, sans réseau.
 - `queryOptions` renvoie les options du parent plus `select`, pour `useQuery`.
-- Surface volontairement réduite : `call`, `getCached`, `queryOptions`. Pas de `refresh`, `invalidate`, `cancel`, `setData`, `customize`. Les écritures passent par le parent.
+- Surface volontairement réduite : `call`, `getCached`, `queryOptions`. Pas de `fetch`, `invalidate`, `cancel`, `setData`, `customize`. Les écritures passent par le parent.
 - Le parent peut être une query du contrat ou une autre vue dérivée.
-- **Résout §17 A** : `getAllDone` est une vue dérivée de `getAll`, pas un endpoint personnalisé.
+- **Résout §17 A** : `getAllDone` est une vue dérivée de `getAll`, pas un endpoint personnalisé. (Dans l'application HIVELAB, `getAllDone` est revenu à un endpoint personnalisé, voir §24.)
 
 ## 21. Adaptateur oRPC (implémenté, sous-chemin `orpc`)
 
-- `convertOrpcContractToApiContract(contrat, kinds)` : chaque procédure reçoit son `kind` **explicitement**. oRPC ne dit pas si une procédure lit ou écrit : le verbe HTTP par défaut est POST, même pour `todo.getAll`. Un kind manquant ou un kind hors `query`/`mutation` est refusé à l'exécution, et le type l'impose à la compilation.
+- `convertOrpcContractToApiContract(contrat)` : aucun `kind`. Chaque procédure devient une entrée vide typée par les schémas oRPC. Un groupe qui n'est pas un routeur oRPC, ou une procédure sans marque oRPC, est refusé à l'exécution. Lire ou écrire se décide à l'appel (§24).
 - `convertOrpcClientToApiClient(client)` : une procédure oRPC est déjà `(input, options?) => Promise<sortie>`. Le type se déduit du client, sans repasser par le contrat. La conversion est une identité à l'exécution.
 - Les types de entrée et sortie viennent de `InferContractRouterInputs` et `InferContractRouterOutputs` (types seulement). Le cœur n'importe rien d'oRPC.
 - `@orpc/contract` est une peer dependency optionnelle, pour les types.
 - Le fichier est `src/orpc.ts` ; l'exposition en `api-storecn/orpc` viendra avec le paquet (`exports`).
 
 **Vérifié :**
-- `src/orpc.test.ts` : 6 tests sur un routeur oRPC réel (`implement` + `createRouterClient`, validation Zod comprise).
+- `src/orpc.test.ts` : tests sur un routeur oRPC réel (`implement` + `createRouterClient`, validation Zod comprise), et un test sur un groupe client en forme de fonction (§24).
 - Contrat HIVELAB `todo.contract.ts` : typecheck contre le vrai contrat, avec une vérification temporaire supprimée ensuite. Le test n'a pas été exécuté à l'exécution, parce que les fichiers HIVELAB importent sans extension et ne se chargent pas dans Node.
 
 **Écart avec le plan :** le test d'intégration tourne sur un routeur miroir dans ce dépôt, pas sur le contrat HIVELAB lui-même. Lancer le vrai contrat à l'exécution demande un chemin partagé ou un paquet installé dans HIVELAB.
@@ -298,3 +299,37 @@ Décisions prises à l'implémentation, à valider :
 **Vérifié dans jsdom :** le rendu suit `set` et `update`, et le désabonnement se fait au démontage. Pas encore testé dans un vrai navigateur.
 
 **Pour un consommateur :** `api-storecn` déclare `WAROL52/signalcn/signals` en `registryDependencies` dans `registry.json`. Les fichiers d'`api-storecn` sont posés à la racine du projet (`~/`), à côté de `signals.ts`, pour que l'import `./signals.ts` reste valide. Trois items : `api-storecn` (cœur), `api-storecn-orpc`, `api-storecn-react` (dépendent de `WAROL52/api-storecn/api-storecn`, donc résolus seulement après publication sur GitHub). Vérifié en local : l'item cœur s'installe dans un projet jetable (6 fichiers + `signals.ts`) et type-check ; les items oRPC et React ne sont pas testés en installation.
+
+## 24. Endpoints uniformes (implémenté)
+
+Ce paragraphe remplace les points de §19 (1, 5), §21 (kinds) et les mentions de `refresh`.
+
+**Décisions :**
+1. Pas de `kind` dans le contrat. `apiProcedure<I, O>()` ne porte que les types. `apiMutation` et `ProcedureKind` sont retirés.
+2. Chaque procédure expose `queryOptions`, `mutationOptions`, `getCached`, `call`, `mutate`, `fetch`, la maintenance (`invalidate`, `cancel`, `setData`) et `customize`.
+3. Le mode est choisi à l'appel :
+   - `call` (ou `callQuery` avant renommage) lit : cache d'abord, réseau si absent ;
+   - `mutate` écrit : optimiste, puis invalidation du groupe ;
+   - `fetch` lit : réseau forcé, met le cache à jour.
+4. Pourquoi : oRPC ne dit pas si une procédure lit ou écrit. Le verbe HTTP par défaut est POST, même pour `getAll`. Le cœur ne peut donc pas deviner ; c'est l'appelant qui le dit, au site d'appel.
+5. Les endpoints personnalisés (`createEndpoint(nom, fn)`) gardent `call`, qui exécute `fn`. Les vues dérivées gardent `call` et `getCached`.
+
+**Risques assumés :**
+- `call` sur une écriture lit le cache : si la clé est déjà en cache, aucune requête n'est envoyée. Pour écrire, utiliser `mutate`.
+- `fetch` sur une écriture exécute l'écriture comme une lecture. À éviter.
+- Le typage ne sépare pas lecture et écriture : la règle est dans la convention d'appel, pas dans le type.
+
+**Cibles optimistes :**
+- `optimistic: (on, { selector, updater }) => [...]`.
+- `on.<procédure>.append(make, input?)`, `.update(match, updater, input?)`, `.remove(match, input?)`.
+- `selector.matchKey(clé)` : `élément[clé] === variables[clé]`.
+- `updater.mergeInput()` : `{ ...élément, ...variables }` ; `updater.custom(fn)` pour le reste.
+- `on` couvre toutes les procédures du groupe, puisqu'il n'y a plus de `kind` pour filtrer.
+
+**Identifiants provisoires :** `createTempId()` renvoie des nombres négatifs (`-1`, `-2`…). Un id serveur n'est jamais négatif, donc `id < 0` signale un élément en cours d'envoi.
+
+**Groupes en forme de fonction :** le client oRPC réel expose chaque groupe comme une fonction (proxy), pas comme un objet. `resolveProcedure` accepte objets et fonctions. Le mock en mémoire renvoie des objets, ce qui a masqué le problème ; un test couvre le cas de la fonction.
+
+**Application HIVELAB :** `getAllDone` est un endpoint personnalisé (`createEndpoint("getAllDone", fn)`), à la demande de l'auteur, et non une vue dérivée. Conséquence : `getAllDone.getCached()` ne suit pas l'optimiste de `toggle`. La vue dérivée reste disponible si on veut ce comportement.
+
+**Vérifié :** tests de la librairie verts, `tsc` propre, `biome` propre. Côté HIVELAB, les tests du modèle et de la démo passent (13/13).
