@@ -22,11 +22,11 @@
 | # | Lot | Dépend de | État |
 |---|-----|-----------|------|
 | 1 | Dépôt GitHub, `main` et `develop`, protections | — | fait (protections sans checks requis) |
-| 1b | `PLAN.md`, `GLOSSARY.md`, squelette `docs/adr/` | 1 | en PR |
-| 2 | Cœur : SPEC §18 étapes 1 à 6, §17 points 7, A, B. ADR 0001 et 0002 | 1b | en PR #2 |
-| 3 | Couverture 100 % et `npm run porte`. CI `ci.yml`. Checks requis dans le ruleset | 2 | en PR #5 |
-| 4 | Registry : épingle `signalcn/signals` `v1.0.1`, test d'installation depuis un projet vide | 2 | à faire, parallèle à 5 |
-| 5 | Documentation : guide débutant et référence, VitePress, français | 2 | en PR #4 |
+| 1b | `PLAN.md`, `GLOSSARY.md`, squelette `docs/adr/` | 1 | fait, PR #1 |
+| 2 | Cœur : SPEC §18 étapes 1 à 6, §17 points 7, A, B. ADR 0001 et 0002 | 1b | fait, PR #2 |
+| 3 | Couverture 100 % et `npm run porte`. CI `ci.yml`. Checks requis dans le ruleset | 2 | fait, PR #5 |
+| 4 | Registry : épingle `signalcn/signals` `v1.0.1`, test d'installation depuis un projet vide | 2 | fait, PR #3 |
+| 5 | Documentation : guide débutant et référence, VitePress, français | 2 | fait, PR #4 |
 | 6 | Skill `skills/api-storecn/SKILL.md`, déploiement Pages, tag `v1.0.0` | 4, 5 | à faire |
 
 ## Règles de coordination
