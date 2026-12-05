@@ -8,7 +8,7 @@
       "type": "registry:file",
       "description": "Store typé par un contrat d'API (cœur, sans oRPC ni React).",
       "dependencies": ["@tanstack/query-core@5.106.1"],
-      "registryDependencies": ["WAROL52/signalcn/signals"],
+      "registryDependencies": ["WAROL52/signalcn/signals#v1.0.1"],
       "files": [
         {
           "path": "src/contract.ts",
