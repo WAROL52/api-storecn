@@ -36,7 +36,7 @@ Assemble les groupes. Elle renvoie le même objet, mais avec les types précis :
 Le type du client se déduit du contrat : vous n'avez rien à recopier.
 
 ```ts [src/exemples/contrat-reference.ts]
-import { type ApiClient, apiProcedure, createApiContract } from "../index.ts"
+import { type ApiClient, apiProcedure, createApiContract } from "../../index.ts"
 
 interface Ligne {
   produit: string

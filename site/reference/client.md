@@ -21,7 +21,7 @@ const todos = await client.todo.getAll(undefined)
 Quand le client est grand, on peut le découper par groupe. Chaque tranche est typée par son groupe, et `createApiClient` vérifie l'ensemble à la fin.
 
 ```ts [src/exemples/client-tranches.ts]
-import { createApiClient, createApiSlice } from "../index.ts"
+import { createApiClient, createApiSlice } from "../../index.ts"
 import { contrat } from "../api/contrat.ts"
 
 const todoTranche = createApiSlice(contrat.todo, () => ({

@@ -9,7 +9,7 @@ On s'en sert pour deux raisons : construire l'interface avant que le serveur exi
 Le mock reçoit le **même contrat** que le vrai client. TypeScript vérifie donc qu'il couvre tous les appels. Si le contrat change, le mock ne compile plus, et vous le corrigez tout de suite.
 
 ```ts [src/api/mock.ts]
-import { createApiClient } from "../index.ts"
+import { createApiClient } from "../../index.ts"
 import { contrat, type Todo } from "./contrat.ts"
 
 export function creerMock(depart: readonly Todo[] = []) {

@@ -60,7 +60,7 @@ Le paquet fournit trois verbes, à utiliser dans `optimistic` :
 Pour le critère, `selector.matchKey("id")` compare un champ entre l'élément et les variables de l'écriture.
 
 ```ts [src/exemples/modele-complet.ts]
-import { createApiStore } from "../index.ts"
+import { createApiStore } from "../../index.ts"
 import { contrat } from "../api/contrat.ts"
 
 const apiStore = createApiStore(contrat)
