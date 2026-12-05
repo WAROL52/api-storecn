@@ -88,6 +88,13 @@ test("une procédure oRPC mal formée est refusée à la conversion", () => {
   )
 })
 
+test("un groupe qui n'est pas un routeur oRPC est refusé à la conversion", () => {
+  assert.throws(
+    () => convertOrpcContractToApiContract({ todo: 42 } as never),
+    /n'est pas un routeur oRPC/,
+  )
+})
+
 test("le contrat converti expose les procédures du routeur oRPC", () => {
   assert.deepEqual(Object.keys(apiContract.todo).sort(), ["create", "delete", "getAll"])
 })

@@ -5,6 +5,7 @@ import {
   apiProcedure,
   createApiClient,
   createApiContract,
+  createApiSlice,
   createApiStore,
   queryClientOf,
 } from "./index.ts"
@@ -182,4 +183,38 @@ test("createState dans la fabrique : une valeur par store, modifiable par set", 
   a.todo.filter.set("done")
   assert.equal(a.todo.filter.value, "done")
   assert.equal(b.todo.filter.value, "all")
+})
+
+test("createApiSlice : un groupe fourni par tranche, vérifié par createApiClient", async () => {
+  const todoSlice = createApiSlice(contract.todo, () => ({
+    getAll: async () => structuredClone(initial),
+    delete: async ({ id }) => ({ id }),
+  }))
+  const client = createApiClient(contract, () => ({
+    todo: todoSlice,
+    user: { me: async () => ({ name: "ada" }) },
+  }))
+  assert.deepEqual(await client.todo.getAll(undefined), initial)
+  assert.deepEqual(await client.todo.delete({ id: 2 }), { id: 2 })
+})
+
+test("createStore refuse un modèle rangé sous une autre clé", () => {
+  const userModel = apiStore.defineModel("user", ({ api }) => ({ ...api }))
+  assert.throws(
+    () => apiStore.createStore(memoryClient([]), { todo: userModel } as never),
+    /porte le modèle « user »/,
+  )
+})
+
+test("queryClientOf refuse un objet qui n'est pas un store", () => {
+  assert.throws(() => queryClientOf({}), /n'est pas un store/)
+})
+
+test("createEndpoint refuse les arguments qui ne sont ni (nom, fn) ni (vue, { select })", () => {
+  const model = apiStore.defineModel("todo", ({ api, createEndpoint }) => {
+    assert.throws(() => createEndpoint(42 as never, { select: () => 0 } as never), /attend/)
+    assert.throws(() => createEndpoint(api.getAll, {} as never), /attend/)
+    return { ...api }
+  })
+  apiStore.createStore(memoryClient([]), { todo: model })
 })

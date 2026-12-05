@@ -11,7 +11,7 @@
  * sous-objet d'un modèle.
  *
  * Elle vit sur le prototype, jamais sur une instance : coût nul par signal, et `in` la traverse
- * sans la voir dans l'énumération des clés propres. Voir `site/technique/architecture.md` §2.
+ * sans la voir dans l'énumération des clés propres. Voir `docs/architecture.md` §2.
  */
 const BRAND_SYMBOL = Symbol.for("preact-signals")
 
@@ -39,8 +39,8 @@ export class Signal<T = undefined> {
     this._value = value as T
     this._version = 0
     // `undefined` et non omis, pour que la forme de la classe ne reste pas stable quand le
-    // grapage arrive — `site/technique/architecture.md` §2 : la forme de la classe est un contrat,
-    // pas un accident de la phase de développement.
+    // grapage arrive — `docs/architecture.md` §2 : la forme de la classe est un contrat, pas un
+    // accident de la phase de développement.
     this._node = undefined
     this._targets = undefined
     // 0, comme la baseline. Ce champ note à quel instant de batch le signal a été photographié,
@@ -81,7 +81,7 @@ export class Signal<T = undefined> {
       // SPEC §15.1 — le compteur d'itérations de drainage est armé DEPUIS LE SETTER. Le compteur,
       // lui, n'avance que dans le drainage : écrire dans le corps d'un batch ne l'avance pas, et
       // c'est ce qui compte les itérations de drainage et non les écritures.
-      if (batchIteration > CYCLE_LIMIT) throw new Error("Cycle detected")
+      if (batchIteration > SEUIL_CYCLE) throw new Error("Cycle detected")
       recordBatchSnapshot(this)
       this._value = next
       this._version++
@@ -126,21 +126,21 @@ export class Signal<T = undefined> {
    * source de plus.
    */
   _addNode(node: Node): void {
-    const head = this._targets
+    const tete = this._targets
     // Le nœud est-il DÉJÀ abonné ? `tete === node` couvre la tête, et `_targetPrev !== undefined`
     // couvre le reste de la chaîne. Sans ce second test, réattacher un nœud déjà présent le
     // rattachait à la tête alors qu'il était plus loin dans la liste : la liste devenait
     // CYCLED, et le parcours des abonnés ne finissait jamais. `_removeNode` remet les deux maillons
     // à `undefined`, donc c'est aussi ce qui rend le ré-abonnement possible après un retrait.
-    if (head === node || node._targetPrev !== undefined) return
+    if (tete === node || node._targetPrev !== undefined) return
     // Le nouveau devient la tête. `_targetPrev` pointe donc vers l'ANCIEN, et l'ancien pointe vers
     // le nouveau par `_targetNext` — les deux maillons en sens opposé, comme dans la liste des
     // dépendances. Le parcours part de `_targetPrev`.
-    node._targetPrev = head
+    node._targetPrev = tete
     node._targetNext = undefined
-    if (head !== undefined) head._targetNext = node
+    if (tete !== undefined) tete._targetNext = node
     this._targets = node
-    if (head === undefined) untracked(() => this._watched?.call(this))
+    if (tete === undefined) untracked(() => this._watched?.call(this))
   }
 
   /**
@@ -198,7 +198,7 @@ export class Signal<T = undefined> {
    * qui n'a pas de nom ici — donc une seule lecture, avant, et le `untracked` ne couvre que le
    * rappel.
    */
-  subscribe(fn: (value: T) => void): Disposer {
+  subscribe(fn: (value: T) => void): Dispositeur {
     const source = this
     return effect(
       function (this: unknown) {
@@ -208,7 +208,7 @@ export class Signal<T = undefined> {
         })
       },
       { name: "sub" },
-    ) as Disposer
+    ) as Dispositeur
   }
 }
 
@@ -226,7 +226,7 @@ export class Signal<T = undefined> {
  *   - `implements` ne convient pas non plus, TypeScript exige que la classe déclare le membre.
  *
  * Le TYPE vient d'ici ; la VALEUR vient du `defineProperty` ci-dessous. Voir
- * `docs/adr/0008-registry-file-partout-et-tsx-true-exige.md`.
+ * `docs/distribution.md` §5.
  */
 export interface Signal<T = undefined> {
   brand: typeof BRAND_SYMBOL
@@ -273,8 +273,8 @@ export function signal<T>(value?: T, options?: SignalOptions<T>): Signal<T | und
 // dans la liste des abonnés de la source et dans la liste des dépendances de la cible n'est pas
 // deux objets, c'est le même.
 
-/** La version d'un nœud `-1` est une sentinelle, pas une version. Voir `site/technique/architecture.md` §3. */
-const ABANDONED = -1
+/** La version d'un nœud `-1` est une sentinelle, pas une version. Voir `docs/architecture.md` §3. */
+const ABANDONNE = -1
 
 type Node = {
   /** Version de la source telle que la cible l'a vue. `ABANDONNE` = potentielle sentinelle. */
@@ -291,8 +291,8 @@ type Node = {
    * recroche ensuite la tête sur la QUEUE — donc `_sources` est la source lue EN PREMIER, et `_next`
    * est le sens qui remonte toute la liste vers les plus récentes. `_prev` part de la tête, où il vaut
    * `undefined`, donc il ne rend qu'UN nœud. C'est le piège, et il est silencieux.
-   * `docs/adr/0009-geometrie-de-la-liste-des-dependances.md` est la règle ;
-   * `site/technique/architecture.md` §3 la cite.
+   * `docs/adr/0009-geometrie-de-la-liste-des-dependances.md` est la règle ; `docs/architecture.md` §3
+   * la cite.
    */
   _next: Node | undefined
   _prev: Node | undefined
@@ -306,7 +306,7 @@ type Node = {
    * réinsérer, et la dépendance disparaîtrait de la liste tout en restant lisible. Un booléen
    * coûte moins cher qu'un pointeur arrière, et il rend l'invariant explicite.
    */
-  _inList: boolean
+  _dansListe: boolean
   /** Le nœud que celui-ci occupait chez la même source avant d'être balayé. */
   _recycled: Node | undefined
 }
@@ -325,8 +325,7 @@ let globalVersion = 0
 let batchDepth = 0
 
 /**
- * Le compteur de drainages — le troisième état de module de
- * `site/technique/architecture.md` §5.
+ * Le compteur de drainages — le troisième état de module de `docs/architecture.md` §5.
  *
  * Il compte de MODULE, pas dans `endBatch`, et c'est délibéré : un compteur local serait remis à
  * zéro par une entrée réentrante, donc la borne posée dessus ne tomberait jamais. C'est lui qui
@@ -386,7 +385,7 @@ let currentBatchSnapshotVersion = 0
  * 102, et SPEC §15.2 refuse explicitement de figer le nôtre. Un cycle borné doit pouvoir faire
  * cinquante tours sans lever — `effect#19` le vérifie.
  */
-const CYCLE_LIMIT = 100
+const SEUIL_CYCLE = 100
 
 /**
  * Exécute `fn` sans qu'aucune lecture n'inscrive de dépendance.
@@ -422,20 +421,20 @@ export function untracked<T>(fn: () => T): T {
  * UN SEUL point d'accrochage pour l'allocation et le recyclage. C'est la seule façon de garantir
  * que les deux font la même chose, et la différence s'était déjà payée une fois.
  */
-function attach(
-  node: Node,
-  target: Computed<any> | Effect<any>,
+function attacher(
+  noeud: Node,
+  cible: Computed<any> | Effect<any>,
   source: Signal<any> | Computed<any>,
 ): void {
-  node._prev = target._sources
-  node._next = undefined
-  if (target._sources !== undefined) target._sources._next = node
-  target._sources = node
-  node._inList = true
+  noeud._prev = cible._sources
+  noeud._next = undefined
+  if (cible._sources !== undefined) cible._sources._next = noeud
+  cible._sources = noeud
+  noeud._dansListe = true
   // Une source ne s'abonne que si quelqu'un REGARDE l'cible. Sans abonné, personne n'a
   // besoin d'être prévenu, et le crochet `watched` ne doit pas se déclencher pour un calcul que
   // personne n'observe.
-  if ((target._flags & TRACKING) !== 0) source._addNode(node)
+  if ((cible._flags & TRACKING) !== 0) source._addNode(noeud)
 }
 
 function createNode(
@@ -450,11 +449,11 @@ function createNode(
     _next: undefined,
     _prev: undefined,
     _target: target,
-    _inList: false,
+    _dansListe: false,
     _recycled: undefined,
   }
   source._node = node
-  attach(node, target, source)
+  attacher(node, target, source)
   return node
 }
 
@@ -470,7 +469,7 @@ function newNode(source: Signal<any> | Computed<any>): Node | undefined {
   const node = source._node
 
   // Pas de nœud, ou un nœud VIVANT d'un autre cible : allocation neuve.
-  if (node === undefined || (node._target !== currentObserver && node._version !== ABANDONED)) {
+  if (node === undefined || (node._target !== currentObserver && node._version !== ABANDONNE)) {
     return createNode(source, currentObserver)
   }
 
@@ -486,7 +485,7 @@ function newNode(source: Signal<any> | Computed<any>): Node | undefined {
     node._targetNext = undefined
   }
   node._target = currentObserver
-  if (!node._inList) attach(node, currentObserver, source)
+  if (!node._dansListe) attacher(node, currentObserver, source)
   return node
 }
 
@@ -508,7 +507,7 @@ function cleanupSources(node: { _sources: Node | undefined }): void {
     const source = current._source
     if (source._node !== undefined) current._recycled = source._node
     source._node = current
-    current._version = ABANDONED
+    current._version = ABANDONNE
     if (current._next === undefined) {
       node._sources = current
       break
@@ -527,18 +526,18 @@ function cleanupDependency(node: { _sources: Node | undefined }): void {
   // `cleanupSources` a pointé `_sources` sur la QUEUE, donc on redescend vers la tête par `_prev`.
   // Le dernier survivant croisé est le plus ancien — c'est lui la nouvelle tête, et l'ordre de
   // lecture est donc l'ordre de la liste. ADR-0009.
-  let head: Node | undefined = undefined
+  let tete: Node | undefined = undefined
   for (let current = node._sources; current !== undefined; ) {
     const previousNode = current._prev
-    if (current._version === ABANDONED) {
+    if (current._version === ABANDONNE) {
       current._source._removeNode(current)
-      current._inList = false
+      current._dansListe = false
       // Le nœud quitté se détache de la liste des dépendances, sinon il resterait atteignable par un
       // parcours et continuerait d'y figurer. Les deux maillons sont recousus autour de lui.
       if (previousNode !== undefined) previousNode._next = current._next
       if (current._next !== undefined) current._next._prev = previousNode
     } else {
-      head = current
+      tete = current
     }
     // Restaurer le pointeur du nœud d'origine SEULEMENT s'il y en avait un. Un nœud alloué
     // PENDANT ce calcul n'a pas d'origine à restaurer : `createNode` vient de poser
@@ -548,7 +547,7 @@ function cleanupDependency(node: { _sources: Node | undefined }): void {
     current._recycled = undefined
     current = previousNode
   }
-  if (head !== undefined) node._sources = head
+  if (tete !== undefined) node._sources = tete
 }
 
 /**
@@ -635,8 +634,8 @@ function endBatch(): void {
     return
   }
 
-  let firstError: unknown
-  let hasError = false
+  let premiereErreur: unknown
+  let aErreur = false
 
   try {
     // La réconciliation passe AVANT la boucle, jamais dedans : elle avance la version des nœuds
@@ -660,10 +659,10 @@ function endBatch(): void {
           if ((generation._flags & DISPOSED) === 0 && sourcesAreStale(generation)) {
             generation._callback()
           }
-        } catch (error) {
-          if (!hasError) {
-            hasError = true
-            firstError = error
+        } catch (erreur) {
+          if (!aErreur) {
+            aErreur = true
+            premiereErreur = erreur
           }
         }
         generation = nextEffect
@@ -681,7 +680,7 @@ function endBatch(): void {
     currentBatchSnapshotVersion = 0
   }
 
-  if (hasError) throw firstError
+  if (aErreur) throw premiereErreur
 }
 
 /**
@@ -691,9 +690,9 @@ function endBatch(): void {
  *
  * Le parcours part de `_sources`, c'est-à-dire de la source lue EN PREMIER, et suit `_next` vers les
  * plus RÉCENTES — le seul sens qui remonte toute la liste. La règle est dans
- * `docs/adr/0009-geometrie-de-la-liste-des-dependances.md`, `site/technique/architecture.md` §3 la
- * cite. C'est ce qui autorise la sortie anticipée, et surtout ce qui fait qu'une cible à plusieurs
- * sources en VOIT toutes.
+ * `docs/adr/0009-geometrie-de-la-liste-des-dependances.md`, `docs/architecture.md` §3 la cite. C'est
+ * ce qui autorise la sortie anticipée, et surtout ce qui fait qu'une cible à plusieurs sources en
+ * VOIT toutes.
  *
  * `_prev` est le piège, et il est silencieux : il part de la tête, où il vaut `undefined`, donc il ne
  * rend qu'UN nœud. Partir par là visitait un nœud au lieu de la liste, sans lever — c'est ce qui
@@ -727,37 +726,37 @@ function sourcesAreStale(node: { _sources: Node | undefined }): boolean {
  * être créé : le vidage n'empêche rien et fait perdre la dépendance. `newNode` réactive les nœuds
  * existants, donc une liste vidée ne se reconstruit jamais.
  */
-function runCleanupUntracked(instance: Effect<any>): void {
-  const cleanup = instance._cleanup
+function runCleanupUntracked(effet: Effect<any>): void {
+  const cleanup = effet._cleanup
   if (typeof cleanup !== "function") return
-  instance._cleanup = undefined
+  effet._cleanup = undefined
   const previousObserver = currentObserver
   currentObserver = undefined
   try {
     cleanup()
-  } catch (error) {
+  } catch (erreur) {
     // Un cleanup qui lève DISPOSE l'effet. Il a lecteurs au milieu d'un drainage, et le laisser
     // en vie l'obligerait à tourner avec des nœuds incohérents.
-    instance._flags |= DISPOSED
-    disposeSelf(instance)
-    throw error
+    effet._flags |= DISPOSED
+    disposeSelf(effet)
+    throw erreur
   } finally {
     currentObserver = previousObserver
   }
 }
 
 /** Détache l'effet de toutes ses sources. Sans l'effet, il ne peut plus être réveillé. */
-function disposeSelf(instance: Effect<any>): void {
+function disposeSelf(effet: Effect<any>): void {
   // Un seul parcours, dans l'ordre de LECTURE : la tête est la source la plus ancienne, donc `_next`
   // descend vers les plus récentes — ADR-0009. C'est aussi l'ordre des crochets `unwatched`, et il est
   // observable. La version précédente devait descendre jusqu'au maillon `_prev` puis remonter par
   // `_next`, en deux passages, précisément parce que la tête était du bon côté.
-  for (let node = instance._sources; node !== undefined; node = node._next) {
-    node._source._removeNode(node)
+  for (let noeud = effet._sources; noeud !== undefined; noeud = noeud._next) {
+    noeud._source._removeNode(noeud)
   }
-  instance._fn = undefined
-  instance._sources = undefined
-  runCleanupUntracked(instance)
+  effet._fn = undefined
+  effet._sources = undefined
+  runCleanupUntracked(effet)
 }
 
 // ---- La classe Effect ------------------------------------------------------------------------
@@ -802,15 +801,15 @@ export class Effect<FnReturn = void | (() => void)> {
 
   /** Le corps de l'effet, collecte des dépendances comprise. C'est ce qu'une écriture déclenche. */
   _callback(): void {
-    const done = this._start()
+    const finir = this._start()
     try {
       if ((this._flags & DISPOSED) !== 0) return
       if (this._fn === undefined) return
-      const result = this._fn()
+      const rendu = this._fn()
       // Une valeur de retour qui n'est pas une fonction est IGNORÉE, sans erreur — SPEC §8.1.
-      if (typeof result === "function") this._cleanup = result as () => void
+      if (typeof rendu === "function") this._cleanup = rendu as () => void
     } finally {
-      done()
+      finir()
     }
   }
 
@@ -892,9 +891,9 @@ export class Effect<FnReturn = void | (() => void)> {
 
 // La marque sur le prototype de l'effet, et non seulement sur celui du signal : `Effect` ne
 // descend pas de `Signal`, donc il ne l'hérite pas. C'est la même extension de
-// `site/technique/architecture.md` §2, et elle est nécessaire : sans elle, la détection de
-// sous-objet d'un modèle (`createModel`, #28) descendedrait dans un effet — un objet qui n'a
-// aucune source à liquider — et lui attribuerait des dépendances.
+// `docs/architecture.md` §2, et elle est nécessaire : sans elle, la détection de sous-objet d'un
+// modèle (`createModel`, #28) descendedrait dans un effet — un objet qui n'a aucune source à
+// liquider — et lui attribuerait des dépendances.
 Object.defineProperty(Effect.prototype, "brand", {
   value: BRAND_SYMBOL,
   enumerable: false,
@@ -910,17 +909,20 @@ export interface Effect<FnReturn = void | (() => void)> {
  * Le dispositeur. Il porte `Symbol.dispose`, sans quoi `using` ne le verrait pas comme libérable et
  * le TypeScript refuserait la déclaration `using`.
  */
-export type Disposer = (() => void) & { [Symbol.dispose]?: () => void }
+export type Dispositeur = (() => void) & { [Symbol.dispose]?: () => void }
 
-export function effect<FnReturn = void>(fn: () => FnReturn): Disposer
-export function effect<FnReturn = void>(fn: () => FnReturn, options: { name?: string }): Disposer
-export function effect<FnReturn = void>(fn: () => FnReturn, options?: { name?: string }): Disposer {
-  const instance = new Effect<FnReturn>(fn, options)
+export function effect<FnReturn = void>(fn: () => FnReturn): Dispositeur
+export function effect<FnReturn = void>(fn: () => FnReturn, options: { name?: string }): Dispositeur
+export function effect<FnReturn = void>(
+  fn: () => FnReturn,
+  options?: { name?: string },
+): Dispositeur {
+  const effet = new Effect<FnReturn>(fn, options)
   try {
-    instance._callback()
-  } catch (error) {
-    instance._dispose()
-    throw error
+    effet._callback()
+  } catch (erreur) {
+    effet._dispose()
+    throw erreur
   }
   // `SPEC.md` §8.2 exige `name === "bound "`, `length === 0`, `Object.keys()` vide,
   // `[Symbol.dispose] === d`, utilisable avec `using`, ni une arrow ni l'instance.
@@ -931,14 +933,14 @@ export function effect<FnReturn = void>(fn: () => FnReturn, options?: { name?: s
   // `§8.3` ne le demande qu'au CALLBACK. D'où la fermeture : elle rend les six-tenables.
   // C'est mesuré, pas supposé : `signalcn-seul/symbol-dispose-et-using` rejoue les deux.
   // biome-ignore lint/complexity/useArrowFunction: SPEC §8.2 exige que le dispositeur ne soit NI une arrow ni l'instance — le correctif de la règle produit exactement ce que la spec interdit, et aucune porte ne le verrait.
-  const disposer = function () {
-    instance._dispose()
-  } as Disposer
+  const dispositeur = function () {
+    effet._dispose()
+  } as Dispositeur
   // Un nom de méthode ne peut pas être vide — il serait `dispositeur` — donc la valeur est
   // écrite explicitement, comme l'exige §8.2.
-  Object.defineProperty(disposer, "name", { value: "bound ", configurable: true })
-  disposer[Symbol.dispose] = disposer
-  return disposer
+  Object.defineProperty(dispositeur, "name", { value: "bound ", configurable: true })
+  dispositeur[Symbol.dispose] = dispositeur
+  return dispositeur
 }
 
 /**
@@ -982,7 +984,7 @@ type Snapshot = {
 /**
  * Les six bits de `_flags`. Ils sont un ENSEMBLE, pas une liste : `_refresh` teste
  * `(flags & (OUTDATED | TRACKING)) === TRACKING`, et c'est le masque qui compte. Six puissances
- * de deux, comme `site/technique/architecture.md` §10.
+ * de deux, comme `docs/architecture.md` §10.
  */
 const RUNNING = 1
 const NOTIFIED = 2
@@ -1062,10 +1064,9 @@ export class Computed<T = undefined> extends Signal<T | undefined> {
     // qui a été réellement relu.
     this._flags &= ~OUTDATED
 
-    // Sortie rapide 1, dans l'ordre de `site/technique/architecture.md` §4 : le compteur global
-    // d'abord. Elle est délibérément trop large — n'importe quelle écriture invalide le cache de
-    // tous les computeds du programme. Le pire cas est un recalcul inutile, jamais une valeur
-    // fausse.
+    // Sortie rapide 1, dans l'ordre de `docs/architecture.md` §4 : le compteur global d'abord.
+    // Elle est délibérément trop large — n'importe quelle écriture invalide le cache de tous les
+    // computeds du programme. Le pire cas est un recalcul inutile, jamais une valeur fausse.
     if (this._globalVersion === globalVersion) return true
     this._globalVersion = globalVersion
 
@@ -1090,20 +1091,20 @@ export class Computed<T = undefined> extends Signal<T | undefined> {
     try {
       cleanupSources(this)
       currentObserver = this
-      const computed = this._fn()
+      const valeur = this._fn()
       // On n'écrit que si quelque chose a bougé : sinon chaque lecture incrémenterait la version
       // et invaliderait les abonnés, alors que rien n'a changé.
-      if ((this._flags & HAS_ERROR) !== 0 || this._value !== computed || this._version === 0) {
-        this._value = computed
+      if ((this._flags & HAS_ERROR) !== 0 || this._value !== valeur || this._version === 0) {
+        this._value = valeur
         this._flags &= ~HAS_ERROR
         this._version++
       }
-    } catch (error) {
+    } catch (erreur) {
       // L'erreur est STOCKÉE dans `_value`, et `RUNNING` est relâché plus bas comme partout : le
       // compteur global ayant été mis à jour avant le calcul, la voie rapide 2 court-circuite
       // ensuite, donc une deuxième lecture RELANCE l'erreur stockée sans réévaluer une seule fois.
       // Six lectures d'une dérivation qui jette coûtent une évaluation, pas six.
-      this._value = error as never
+      this._value = erreur as never
       this._flags |= HAS_ERROR
       this._version++
     } finally {
@@ -1125,7 +1126,7 @@ export class Computed<T = undefined> extends Signal<T | undefined> {
     // `OUTDATED` AVEC `NOTIFIED`, et pas seulement `NOTIFIED`. La sortie rapide de `_refresh` teste
     // `(flags & (OUTDATED | TRACKING)) === TRACKING` : un computé suivi et notifié mais pas encore
     // marqué périmé s'en sort par là, et ne se recalcule jamais. C'est ce drapeau qui distingue
-    // « suivi » de « suivi et périmé » — voir `site/technique/architecture.md` §10.
+    // « suivi » de « suivi et périmé » — voir `docs/architecture.md` §10.
     this._flags |= NOTIFIED | OUTDATED
     for (let node = this._targets; node !== undefined; node = node._targetPrev) {
       node._target._notify()
@@ -1295,28 +1296,28 @@ export function createModel<TModel, TFactoryArgs extends any[] = []>(
     const stopCapturingEffects = startCapturingEffects()
     try {
       model = modelFactory(...args) as TModel
-    } catch (error) {
+    } catch (erreur) {
       // Les effets déjà capturés sont PERDUS, pas restitués à la portée englobante : une
       // construction avortée ne possède plus rien. Le dire explicitement, parce que le `finally`
       // refermerait la portée et les rendrait au parent — ce que la baseline ne fait pas.
       capturedEffects = undefined
-      throw error
+      throw erreur
     } finally {
       modelEffects = stopCapturingEffects()
     }
 
     wrapInAction(model as unknown as Record<string, unknown>)
 
-    const disposable = model as unknown as Record<symbol, unknown>
-    disposable[Symbol.dispose] = action(function disposeModel() {
+    const modele = model as unknown as Record<symbol, unknown>
+    modele[Symbol.dispose] = action(function disposeModel() {
       if (modelEffects) {
         // Une boucle SANS `try` : un cleanup qui leve interrompt les disposes suivants. C'est un
         // défaut figé par la matrice — `createModel#26` — et le corriger changerait le contrat.
-        const effects: Effect<any>[] = modelEffects
+        const effets: Effect<any>[] = modelEffects
         // `for…of` et non une boucle d'index : l'ordre de création est l'ordre de dispose, donc les
         // deux se confondent, et l'index n'apporte rien.
-        for (const instance of effects) {
-          instance._dispose()
+        for (const effet of effets) {
+          effet._dispose()
         }
       }
       modelEffects = undefined

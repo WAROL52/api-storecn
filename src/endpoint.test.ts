@@ -260,3 +260,130 @@ test("on.getAll : update, append et remove modifient le cache avant la réponse 
   release()
   await Promise.all(pending)
 })
+
+test("cancel et invalidate avec une entrée ciblent la clé exacte", async () => {
+  const { client, group } = setup(initial)
+  const byId = createEndpoint<{ id: number }, Todo>(
+    { procedure: "byId", call: async ({ id }) => ({ id, text: `t${id}` }) },
+    group,
+  )
+  await byId.call({ input: { id: 1 } })
+  await byId.call({ input: { id: 2 } })
+  await byId.cancel({ id: 1 })
+  await byId.invalidate({ id: 1 })
+  assert.equal(client.getQueryState(byId.queryKey({ id: 1 }))?.isInvalidated, true)
+  assert.equal(client.getQueryState(byId.queryKey({ id: 2 }))?.isInvalidated, false)
+})
+
+test("cancel sans entrée annule le groupe de la procédure sans toucher au cache", async () => {
+  const { getAll } = setup(initial)
+  await getAll.call()
+  await getAll.cancel()
+  assert.deepEqual(getAll.getCached(), initial)
+})
+
+test("une écriture optimiste sans cache ne crée rien", async () => {
+  const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
+  const group: GroupContext = {
+    name: "todo",
+    queryClient: client,
+    state: { inFlight: 0 },
+    procedures: ["getAll"],
+  }
+  const getAll = createEndpoint<undefined, Todo[]>(
+    { procedure: "getAll", call: async () => initial },
+    group,
+  )
+  type Queries = { getAll: Todo[] }
+  const write = createEndpoint<{ id: number; text: string }, unknown, Queries>(
+    { procedure: "write", call: async () => ({ ok: true }) },
+    group,
+    {
+      optimistic: (on, { selector, updater }) => [
+        on.getAll.append(({ text }) => ({ id: -1, text })),
+        on.getAll.update(selector.matchKey("id"), updater.mergeInput()),
+        on.getAll.remove(selector.matchKey("id")),
+      ],
+    },
+  )
+  await write.mutate({ input: { id: 1, text: "x" } })
+  assert.equal(getAll.getCached(), undefined)
+})
+
+test("updater.custom remplace l'élément par le résultat de la fonction", async () => {
+  const { client, group } = setup(initial)
+  const getAll = createEndpoint<undefined, Todo[]>(
+    { procedure: "getAll", call: async () => initial },
+    group,
+  )
+  type Queries = { getAll: Todo[] }
+  const shout = createEndpoint<{ id: number }, unknown, Queries>(
+    { procedure: "shout", call: async () => ({ ok: true }) },
+    group,
+    {
+      optimistic: (on, { selector, updater }) => [
+        on.getAll.update(
+          selector.matchKey("id"),
+          updater.custom((item) => ({ ...(item as Todo), text: "MAJ" })),
+        ),
+      ],
+    },
+  )
+  await getAll.call()
+  await shout.mutate({ input: { id: 1 } })
+  assert.deepEqual(getAll.getCached()?.[0], { id: 1, text: "MAJ" })
+  assert.equal(client.getQueryState(getAll.queryKey(undefined))?.isInvalidated, true)
+})
+
+test("un élément de liste qui n'est pas un objet reste traité sans erreur", async () => {
+  const { group } = setup(initial)
+  const list: unknown[] = [null, { id: 1, text: "a" }]
+  const getAll = createEndpoint<undefined, Todo[]>(
+    { procedure: "getAll", call: async () => list as Todo[] },
+    group,
+  )
+  type Queries = { getAll: Todo[] }
+  const edit = createEndpoint<{ text: string }, unknown, Queries>(
+    { procedure: "edit", call: async () => ({ ok: true }) },
+    group,
+    {
+      optimistic: (on, { updater }) => [on.getAll.update(() => true, updater.mergeInput())],
+    },
+  )
+  await getAll.call()
+  await edit.mutate({ input: { text: "x" } })
+  assert.deepEqual(getAll.getCached(), [{ text: "x" }, { id: 1, text: "x" }])
+})
+
+test("une erreur levée par optimistic lui-même : l'erreur remonte, rien n'est restauré", async () => {
+  const { group } = setup(initial)
+  const broken = createEndpoint<{ id: number }, { id: number }>(
+    { procedure: "touch", call: async ({ id }) => ({ id }) },
+    group,
+    {
+      optimistic: () => {
+        throw new Error("optimiste")
+      },
+    },
+  )
+  await assert.rejects(broken.mutate({ input: { id: 1 } }), /optimiste/)
+  assert.equal(group.state.inFlight, 0)
+})
+
+test("endpoint personnalisé : invalidate et cancel sans entrée visent le nom, avec entrée la clé exacte", async () => {
+  const { client, group } = setup(initial)
+  const scale = createCustomEndpoint<number | undefined, number>(
+    "scale",
+    (n) => (n ?? 0) * 2,
+    group,
+  )
+  const key = (n: number) => ["todo", "scale", { input: n }]
+  await scale.call({ input: 1 })
+  await scale.call({ input: 2 })
+  await scale.invalidate(1)
+  assert.equal(client.getQueryState(key(1))?.isInvalidated, true)
+  assert.equal(client.getQueryState(key(2))?.isInvalidated, false)
+  await scale.cancel()
+  await scale.invalidate()
+  assert.equal(client.getQueryState(key(2))?.isInvalidated, true)
+})
