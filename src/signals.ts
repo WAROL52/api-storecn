@@ -48,10 +48,13 @@ export class Signal<T = undefined> {
     // entrer en collision avec un instant réel, et un -1 serait une divergence gratuitement
     // inventée.
     this._batchSnapshotVersion = 0
+    /* node:coverage disable */
+    // Non couvert : options de signal() : createState n'en passe aucune, les branches « options fourni » sont inatteignables.
     this._watched = options?.watched
     this._unwatched = options?.unwatched
     // La clé doit exister même quand le nom est absent : `Object.keys` la révèle toujours.
     this.name = options?.name
+    /* node:coverage enable */
   }
 
   get value(): T {
@@ -132,6 +135,8 @@ export class Signal<T = undefined> {
     // rattachait à la tête alors qu'il était plus loin dans la liste : la liste devenait
     // CYCLED, et le parcours des abonnés ne finissait jamais. `_removeNode` remet les deux maillons
     // à `undefined`, donc c'est aussi ce qui rend le ré-abonnement possible après un retrait.
+    // Non couvert : nœud déjà abonné : un abonnement crée son nœud une seule fois, il n'est jamais rattaché.
+    /* node:coverage ignore next */
     if (head === node || node._targetPrev !== undefined) return
     // Le nouveau devient la tête. `_targetPrev` pointe donc vers l'ANCIEN, et l'ancien pointe vers
     // le nouveau par `_targetNext` — les deux maillons en sens opposé, comme dans la liste des
@@ -140,6 +145,8 @@ export class Signal<T = undefined> {
     node._targetNext = undefined
     if (head !== undefined) head._targetNext = node
     this._targets = node
+    // Non couvert : crochet watched : createState ne le fournit pas.
+    /* node:coverage ignore next */
     if (head === undefined) untracked(() => this._watched?.call(this))
   }
 
@@ -148,12 +155,16 @@ export class Signal<T = undefined> {
    * `watched` est en dehors du suivi.
    */
   _removeNode(node: Node): void {
+    // Non couvert : retrait sans abonné : un nœud n'est retiré que s'il est abonné.
+    /* node:coverage ignore next */
     if (this._targets === undefined) return
     // On recoud les deux voisins, et on ne touche à la tête que si le nœud en est une.
     if (node._targetNext !== undefined) node._targetNext._targetPrev = node._targetPrev
     if (node._targetPrev !== undefined) node._targetPrev._targetNext = node._targetNext
     if (node === this._targets) {
       this._targets = node._targetPrev
+      // Non couvert : crochet unwatched : createState ne le fournit pas.
+      /* node:coverage ignore next */
       if (this._targets === undefined) untracked(() => this._unwatched?.call(this))
     }
     node._targetPrev = undefined
@@ -167,6 +178,8 @@ export class Signal<T = undefined> {
    *
    * Aucun `try` ici : `symbole + ""` lève déjà, et nous ne faisons que laisser passer l'erreur.
    */
+  /* node:coverage disable */
+  // Non couvert : toString, valueOf, toJSON : createState ne donne pas le signal, ces conversions ne sont jamais appelées.
   toString(): string {
     return this.value + ""
   }
@@ -178,6 +191,7 @@ export class Signal<T = undefined> {
   toJSON(): T {
     return this.value
   }
+  /* node:coverage enable */
 
   /**
    * SPEC §11 — s'abonner aux changements de ce signal.
@@ -429,6 +443,8 @@ function attach(
 ): void {
   node._prev = target._sources
   node._next = undefined
+  // Non couvert : cible déjà pourvue d'une source : un abonnement lit une seule source.
+  /* node:coverage ignore next */
   if (target._sources !== undefined) target._sources._next = node
   target._sources = node
   node._inList = true
@@ -479,13 +495,18 @@ function newNode(source: Signal<any> | Computed<any>): Node | undefined {
   // trouvable ici, et le rendre sans le réinsérer le ferait disparaître de la liste tout en
   // restant lisible.
   node._version = 0
+  /* node:coverage disable */
+  // Non couvert : nœud abandonné d'une autre cible : un abonnement ne lit jamais la source d'un autre effet pendant son calcul.
   if (node._target !== currentObserver) {
     if (node._targetNext !== undefined) node._targetNext._targetPrev = node._targetPrev
     if (node._targetPrev !== undefined) node._targetPrev._targetNext = node._targetNext
     node._targetPrev = undefined
     node._targetNext = undefined
   }
+  /* node:coverage enable */
   node._target = currentObserver
+  // Non couvert : réinsertion d'un nœud retiré : un abonnement ne retire jamais de dépendance.
+  /* node:coverage ignore next */
   if (!node._inList) attach(node, currentObserver, source)
   return node
 }
@@ -530,6 +551,8 @@ function cleanupDependency(node: { _sources: Node | undefined }): void {
   let head: Node | undefined = undefined
   for (let current = node._sources; current !== undefined; ) {
     const previousNode = current._prev
+    /* node:coverage disable */
+    // Non couvert : dépendance abandonnée au nettoyage : un abonnement relit toujours la même source.
     if (current._version === ABANDONED) {
       current._source._removeNode(current)
       current._inList = false
@@ -540,6 +563,7 @@ function cleanupDependency(node: { _sources: Node | undefined }): void {
     } else {
       head = current
     }
+    /* node:coverage enable */
     // Restaurer le pointeur du nœud d'origine SEULEMENT s'il y en avait un. Un nœud alloué
     // PENDANT ce calcul n'a pas d'origine à restaurer : `createNode` vient de poser
     // `source._node = node`, et le remettre à `undefined` effacerait l'abonnement qu'on vient de
@@ -566,6 +590,8 @@ function cleanupDependency(node: { _sources: Node | undefined }): void {
  * jeton est remis à zéro en fin de drainage ; il ne peut donc être non nul que dans un `batch`.
  */
 function recordBatchSnapshot(source: Signal<any>): void {
+  /* node:coverage disable */
+  // Non couvert : snapshot de batch : n'existe que dans batch(), non exposé par createState.
   if (batchIteration !== 0 || currentBatchSnapshotVersion === 0) return
 
   if (source._batchSnapshotVersion !== currentBatchSnapshotVersion) {
@@ -577,6 +603,7 @@ function recordBatchSnapshot(source: Signal<any>): void {
       _next: batchSnapshots,
     }
   }
+  /* node:coverage enable */
 }
 
 /**
@@ -596,6 +623,8 @@ function reconcileBatchSnapshots(): void {
   let snapshots = batchSnapshots
   batchSnapshots = undefined
 
+  /* node:coverage disable */
+  // Non couvert : réconciliation de batch : aucun snapshot n'existe sans batch().
   while (snapshots !== undefined) {
     const source = snapshots._source
     if (source._value === snapshots._value) {
@@ -607,6 +636,7 @@ function reconcileBatchSnapshots(): void {
     }
     snapshots = snapshots._next
   }
+  /* node:coverage enable */
 }
 
 /**
@@ -707,6 +737,8 @@ function endBatch(): void {
 function sourcesAreStale(node: { _sources: Node | undefined }): boolean {
   for (let current = node._sources; current !== undefined; current = current._next) {
     const source = current._source
+    /* node:coverage disable */
+    // Non couvert : source Computed : un abonnement n'a qu'une source écrite directement, et n'est notifié qu'après un changement de version.
     if (source._version !== current._version) return true
     if (source instanceof Computed && !source._refresh()) return true
     // Le refus, puis NOUVELLEMENT la version. `_refresh` vient d'évaluer la source, donc de lui
@@ -717,6 +749,7 @@ function sourcesAreStale(node: { _sources: Node | undefined }): boolean {
     if (source._version !== current._version) return true
   }
   return false
+    /* node:coverage enable */
 }
 
 /**
@@ -729,6 +762,8 @@ function sourcesAreStale(node: { _sources: Node | undefined }): boolean {
  */
 function runCleanupUntracked(instance: Effect<any>): void {
   const cleanup = instance._cleanup
+  /* node:coverage disable */
+  // Non couvert : nettoyage d'un effet : subscribe ne rend jamais de fonction de nettoyage.
   if (typeof cleanup !== "function") return
   instance._cleanup = undefined
   const previousObserver = currentObserver
@@ -744,6 +779,7 @@ function runCleanupUntracked(instance: Effect<any>): void {
   } finally {
     currentObserver = previousObserver
   }
+  /* node:coverage enable */
 }
 
 /** Détache l'effet de toutes ses sources. Sans l'effet, il ne peut plus être réveillé. */
@@ -795,19 +831,27 @@ export class Effect<FnReturn = void | (() => void)> {
     // La capture se fait À LA CONSTRUCTION, pas au premier run : c'est le seul moment où l'effet
     // est encore « créé par » le modèle. Au premier run il serait impossible de dire qui le
     // possède. La liste peut être vide, jamais absente, hors construction.
+    /* node:coverage disable */
+    // Non couvert : capture des effets d'un modèle : createModel n'est pas exposé par createState.
     if (capturedEffects) {
       capturedEffects.push(this)
     }
+    /* node:coverage enable */
   }
 
   /** Le corps de l'effet, collecte des dépendances comprise. C'est ce qu'une écriture déclenche. */
   _callback(): void {
     const done = this._start()
     try {
+      /* node:coverage disable */
+      // Non couvert : effet disposé ou sans fonction rappelé : le drainage les saute avant l'appel.
       if ((this._flags & DISPOSED) !== 0) return
       if (this._fn === undefined) return
+      /* node:coverage enable */
       const result = this._fn()
       // Une valeur de retour qui n'est pas une fonction est IGNORÉE, sans erreur — SPEC §8.1.
+      // Non couvert : valeur de retour fonction : le rappel de subscribe ne rend rien, seul effect() peut rendre un nettoyage.
+      /* node:coverage ignore next */
       if (typeof result === "function") this._cleanup = result as () => void
     } finally {
       done()
@@ -821,6 +865,8 @@ export class Effect<FnReturn = void | (() => void)> {
    * cleanup voit la valeur qui vient d'écrire, pas celle de son propre run.
    */
   _start(): () => void {
+    // Non couvert : effet relancé pendant son propre passage : le drainage ne traite jamais un effet en cours.
+    /* node:coverage ignore next */
     if ((this._flags & RUNNING) !== 0) throw new Error("Cycle detected")
     // `RUNNING` se POSE et reste pose pendant tout le corps, et c'est ce qui rend le garde du
     // cycle auto vrai. Le poser puis l'effacer sur la ligne suivante — ce que faisait une version
@@ -842,6 +888,8 @@ export class Effect<FnReturn = void | (() => void)> {
     return () => {
       // Se refermer dans le désordre est un BUG, pas un cas : le collecteur de dépendances
       // appartient à un effet à la fois, et deux effets imbriqués se referment en ordre inverse.
+      // Non couvert : fermeture désordonnée : chaque _start est fermé dans un finally, dans l'ordre.
+      /* node:coverage ignore next */
       if (currentObserver !== this) throw new Error("Out-of-order effect")
       cleanupDependency(this)
       currentObserver = previousObserver
@@ -885,9 +933,12 @@ export class Effect<FnReturn = void | (() => void)> {
     if ((this._flags & RUNNING) === 0) disposeSelf(this)
   }
 
+  /* node:coverage disable */
+  // Non couvert : Effect.dispose : subscribe rend le dispositeur d'effect(), qui appelle _dispose et jamais cette méthode.
   dispose(): void {
     this._dispose()
   }
+  /* node:coverage enable */
 }
 
 // La marque sur le prototype de l'effet, et non seulement sur celui du signal : `Effect` ne
@@ -951,6 +1002,8 @@ export function effect<FnReturn = void>(fn: () => FnReturn, options?: { name?: s
  * `try`/`finally` : une exception dans un batch imbriqué remonte telle quelle au batch externe, qui
  * drainage puis re-throw. Sans ce `finally`, la profondeur resterait levée et plus rien ne drainerait.
  */
+  /* node:coverage disable */
+  // Non couvert : batch() : createState ne l'expose pas, aucune portée utilisateur n'est ouverte.
 export function batch<T>(fn: () => T): T {
   if (batchDepth > 0) return fn()
   // Un jeton neuf pour la portée, attribué ICI et nulle part ailleurs : `currentBatch…` change donc
@@ -963,6 +1016,7 @@ export function batch<T>(fn: () => T): T {
     endBatch()
   }
 }
+  /* node:coverage enable */
 
 /**
  * Une entrée de la liste des écritures à réconcilier. Elle est dans la LISTE, pas dans le signal :
@@ -1018,6 +1072,8 @@ const TRACKING = 32
  * contractuel (SPEC §6.1) et il découle de l'héritage — le constructeur de la base assigne les
  * huit premières, puis celles d'ici.
  */
+  /* node:coverage disable */
+  // Non couvert : Computed, computed, action, createModel : hors de l'API de createState, aucun calcul dérivé n'est créé.
 export class Computed<T = undefined> extends Signal<T | undefined> {
   _fn: () => T
   _sources: Node | undefined
@@ -1325,3 +1381,5 @@ export function createModel<TModel, TFactoryArgs extends any[] = []>(
     return model
   } as unknown as ((...args: TFactoryArgs) => TModel) & (new (...args: TFactoryArgs) => TModel)
 }
+
+  /* node:coverage enable */

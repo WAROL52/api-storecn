@@ -205,3 +205,16 @@ test("createStore refuse un modèle rangé sous une autre clé", () => {
     /porte le modèle « user »/,
   )
 })
+
+test("queryClientOf refuse un objet qui n'est pas un store", () => {
+  assert.throws(() => queryClientOf({}), /n'est pas un store/)
+})
+
+test("createEndpoint refuse les arguments qui ne sont ni (nom, fn) ni (vue, { select })", () => {
+  const model = apiStore.defineModel("todo", ({ api, createEndpoint }) => {
+    assert.throws(() => createEndpoint(42 as never, { select: () => 0 } as never), /attend/)
+    assert.throws(() => createEndpoint(api.getAll, {} as never), /attend/)
+    return { ...api }
+  })
+  apiStore.createStore(memoryClient([]), { todo: model })
+})
