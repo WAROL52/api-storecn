@@ -10,7 +10,7 @@ Le store a besoin d'un état local réactif : `createState` et `useSignalValue` 
 
 - `api-storecn` déclare `WAROL52/signalcn/signals` en `registryDependencies`. La CLI shadcn installe le moteur dans le projet du consommateur, à côté des fichiers du paquet.
 - La dépendance est épinglée sur le tag `v1.0.1` de signalcn. Le tag existe sur le dépôt distant.
-- Dans ce dépôt, `src/signals.ts` est une copie générée par la CLI (`npx shadcn@4.10.0 add`). Elle n'est jamais éditée à la main, elle est exclue de Biome, et sa mise à jour passe par la CLI. Seul `src/state.ts` l'importe.
+- Dans ce dépôt, `src/signals.ts` est une copie générée par la CLI (`npx shadcn@4.10.0 add`). Elle est identique octet par octet au tag `v1.0.1` (blob `9799c19de1bd4498cd9a9e68e0f1f5d1f136d419`), n'est jamais éditée à la main, est exclue de Biome, et sa mise à jour passe par la CLI. Seul `src/state.ts` l'importe. Elle est exclue de la mesure de couverture (ADR 0002).
 
 ## Conséquences
 

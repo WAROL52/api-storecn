@@ -1,5 +1,6 @@
 // Porte de couverture : lance les tests avec la couverture de Node, échoue sous 100 %.
-// Lignes, branches et fonctions de src/*.ts hors tests. Aucune exclusion de fichier (ADR 0002).
+// Lignes, branches et fonctions de src/*.ts hors tests. Une seule exclusion, documentée :
+// src/signals.ts, copie vendorée et identique au tag signalcn v1.0.1 (ADR 0001, ADR 0002).
 import { spawnSync } from "node:child_process"
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -7,9 +8,11 @@ import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 
 const racine = fileURLToPath(new URL("..", import.meta.url))
+const vendores = new Set(["src/signals.ts"])
 const sources = readdirSync(join(racine, "src"))
   .filter((nom) => nom.endsWith(".ts") && !nom.endsWith(".test.ts"))
   .map((nom) => `src/${nom}`)
+  .filter((source) => !vendores.has(source))
 const tests = readdirSync(join(racine, "src"))
   .filter((nom) => nom.endsWith(".test.ts"))
   .map((nom) => `src/${nom}`)
@@ -42,6 +45,7 @@ try {
     if (sf === undefined) continue
     const compte = (cle) => Number(new RegExp(`^${cle}:(\\d+)$`, "m").exec(bloc)?.[1] ?? 0)
     const nom = sf.replace(`${racine}/`, "").replaceAll("\\", "/")
+    if (vendores.has(nom)) continue
     fichiers.set(nom, {
       lignes: [compte("LH"), compte("LF")],
       branches: [compte("BRH"), compte("BRF")],
@@ -55,6 +59,7 @@ try {
       echecs.push(`${source} : absent du rapport (jamais chargé par les tests)`)
   }
   for (const [nom, mesure] of fichiers) {
+    if (vendores.has(nom)) continue
     for (const [type, [couverts, total]] of Object.entries(mesure)) {
       if (couverts !== total) {
         const pct = ((100 * couverts) / total).toFixed(2)
