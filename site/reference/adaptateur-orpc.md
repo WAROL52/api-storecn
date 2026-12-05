@@ -19,8 +19,8 @@ L'exemple ci-dessous sert un routeur en mémoire, comme les tests du paquet. Dan
 import { oc } from "@orpc/contract"
 import { createRouterClient, implement } from "@orpc/server"
 import { z } from "zod"
-import { createApiClient, createApiStore } from "../index.ts"
-import { convertOrpcClientToApiClient, convertOrpcContractToApiContract } from "../orpc.ts"
+import { createApiClient, createApiStore } from "../../index.ts"
+import { convertOrpcClientToApiClient, convertOrpcContractToApiContract } from "../../orpc.ts"
 
 const todoSchema = z.object({ id: z.number(), text: z.string(), done: z.boolean() })
 

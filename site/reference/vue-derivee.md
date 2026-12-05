@@ -5,7 +5,7 @@ Une vue dérivée transforme le résultat d'un endpoint parent. Elle ne fait pas
 ## `createEndpoint(parent, { select })`
 
 ```ts [src/exemples/vue-derivee.ts]
-import { createApiStore } from "../index.ts"
+import { createApiStore } from "../../index.ts"
 import { contrat } from "../api/contrat.ts"
 import { creerMock } from "../api/mock.ts"
 

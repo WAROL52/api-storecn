@@ -48,11 +48,12 @@ if (!pages.some((page) => readFileSync(page, "utf8").includes("GLOSSARY.md"))) {
 
 // 3. Les exemples titrés se compilent, ensemble, dans un petit projet qui reproduit src/.
 rmSync(bac, { recursive: true, force: true })
-const sources = join(bac, "src")
-mkdirSync(sources, { recursive: true })
+// La CLI shadcn pose le cœur à la racine du projet (voir site/guide/installer.md) : on reproduit
+// cette disposition, et les exemples titrés vivent sous src/, comme dans un vrai projet.
+mkdirSync(bac, { recursive: true })
 for (const nom of readdirSync(join(racine, "src"))) {
   if (nom.endsWith(".ts") && !nom.endsWith(".test.ts")) {
-    writeFileSync(join(sources, nom), readFileSync(join(racine, "src", nom)))
+    writeFileSync(join(bac, nom), readFileSync(join(racine, "src", nom)))
   }
 }
 
@@ -107,7 +108,7 @@ writeFileSync(
         jsx: "react-jsx",
         types: ["node"],
       },
-      include: ["src/**/*.ts", "src/**/*.tsx"],
+      include: ["*.ts", "src/**/*.ts", "src/**/*.tsx"],
     },
     null,
     2,

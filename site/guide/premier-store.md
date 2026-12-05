@@ -2,14 +2,14 @@
 
 On construit un store pour une liste de tâches. Il faut trois fichiers, dans cet ordre : le contrat, le client, puis le store.
 
-Les exemples supposent l'installation faite à l'étape précédente, avec les fichiers du paquet dans `src/`.
+Les exemples supposent l'installation faite à l'étape précédente, avec les fichiers du cœur à la racine du projet, comme l'indique l'étape 1.
 
 ## 1. Décrire l'API : le contrat
 
 Le contrat dit ce que l'API sait faire. Chaque appel (on parle de **procédure**) a un type d'entrée et un type de sortie.
 
 ```ts [src/api/contrat.ts]
-import { apiProcedure, createApiContract } from "../index.ts"
+import { apiProcedure, createApiContract } from "../../index.ts"
 
 export interface Todo {
   id: number
@@ -36,7 +36,7 @@ export const contrat = createApiContract({
 Le client fait les vrais appels réseau. C'est le seul endroit où le réseau est utilisé.
 
 ```ts [src/api/client.ts]
-import { createApiClient } from "../index.ts"
+import { createApiClient } from "../../index.ts"
 import { contrat, type Todo } from "./contrat.ts"
 
 const adresse = "https://mon-api.exemple.com"
@@ -73,8 +73,8 @@ export function creerClient() {
 ## 3. Créer le store
 
 ```ts [src/api/store.ts]
-import type { ApiClient } from "../index.ts"
-import { createApiStore } from "../index.ts"
+import type { ApiClient } from "../../index.ts"
+import { createApiStore } from "../../index.ts"
 import { contrat } from "./contrat.ts"
 
 const apiStore = createApiStore(contrat)

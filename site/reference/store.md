@@ -27,7 +27,7 @@ Renvoie le cache (un `QueryClient` de TanStack Query) d'un store créé par `cre
 
 ```ts [src/exemples/store-options.ts]
 import { QueryClient } from "@tanstack/query-core"
-import { createApiStore, queryClientOf } from "../index.ts"
+import { createApiStore, queryClientOf } from "../../index.ts"
 import { contrat } from "../api/contrat.ts"
 import { creerMock } from "../api/mock.ts"
 
@@ -53,7 +53,7 @@ Le paquet optionnel `api-storecn-react` fournit trois éléments.
 import { useQuery } from "@tanstack/react-query"
 import { creerMock } from "../api/mock.ts"
 import { type Store, creerStore } from "../api/store.ts"
-import { StoreProvider, useSignalValue, useStore } from "../react.ts"
+import { StoreProvider, useSignalValue, useStore } from "../../react.ts"
 
 const store = creerStore(creerMock([{ id: 1, text: "Lire", done: false }]))
 

@@ -46,9 +46,9 @@ npx shadcn@4.10.0 add WAROL52/api-storecn/api-storecn-react --yes
 
 ## Où sont les fichiers
 
-Les exemples de ce guide supposent que les fichiers du cœur sont dans `src/`, à côté de vos propres fichiers. Ils sont dans `src/api/`.
+La CLI pose les fichiers du cœur **à la racine du projet**, à côté de `package.json`, et non dans `src/`. C'est vrai même si votre projet a un dossier `src/`.
 
-Si la CLI les pose ailleurs, ce n'est pas grave : changez seulement les chemins relatifs des imports (par exemple `../index.ts` devient `../lib/index.ts`).
+Les exemples de ce guide mettent vos propres fichiers dans `src/api/`. Depuis ce dossier, les fichiers du cœur s'importent donc avec `../../index.ts`, `../../react.ts`, etc.
 
 ## Vérifier
 
