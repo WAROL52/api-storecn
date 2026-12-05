@@ -91,3 +91,19 @@ test("une procédure oRPC mal formée est refusée à la conversion", () => {
 test("le contrat converti expose les procédures du routeur oRPC", () => {
   assert.deepEqual(Object.keys(apiContract.todo).sort(), ["create", "delete", "getAll"])
 })
+
+test("un groupe client qui est une fonction (proxy oRPC réel) reste résolu", async () => {
+  // Le client oRPC réel rend chaque groupe sous forme de fonction, pas d'objet.
+  const group = Object.assign(() => undefined, {
+    getAll: async (_input: unknown) => seed,
+    create: async (_input: unknown) => ({ id: 3, text: "c", done: false }),
+    delete: async (_input: unknown) => ({ id: 1 }),
+  })
+  const apiClient = createApiClient(apiContract, () =>
+    convertOrpcClientToApiClient({ todo: group }),
+  )
+  const apiStore = createApiStore(apiContract)
+  const todoModel = apiStore.defineModel("todo", ({ api }) => ({ ...api }))
+  const store = apiStore.createStore(apiClient, { todo: todoModel })
+  assert.deepEqual(await store.todo.getAll.call(), seed)
+})
