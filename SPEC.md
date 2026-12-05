@@ -55,7 +55,7 @@ export const apiContract = convertOrpcContractToApiContract(orpcContract);
 
 ```ts
 // assemblé d'un coup
-export const apiClient: ApiClient<typeof apiContract> = createApiClient(apiContract, (config) => ({
+export const apiClient: ApiClient<typeof apiContract> = createApiClient(apiContract, () => ({
   todo: { getAll: async () => …, create: async ({ text }) => … },
 }));
 
@@ -68,7 +68,7 @@ export const apiClient = convertOrpcClientToApiClient(orpcClient);
 ```
 
 - Le mock en mémoire est un `createApiClient(apiContract, …)` ordinaire. Il est typé par le même contrat : un mock qui ne respecte pas le contrat ne compile pas.
-- `factory` reçoit la configuration (URL, en-têtes) et retourne les appels par procédure.
+- `factory` ne reçoit pas de configuration en v1 (§19.2) : il retourne les appels par procédure.
 
 ## 5. Étape 3 : apiStore
 
@@ -149,9 +149,9 @@ Deux formes, distinguées par le premier argument.
 
 **b) Endpoint personnalisé : `createEndpoint(nom, fn)`.**
 - Clé de cache : `["<groupe>", nom, { input }]`. Le groupe vient de `defineModel`.
-- `nom` est unique dans le modèle, et ne reprend pas le nom d'une procédure du contrat. Le conflit est signalé à la définition du modèle.
+- `nom` est unique dans le modèle, et ne reprend pas le nom d'une procédure du contrat. Le conflit est signalé à `createStore`, seul moment où la fabrique tourne (§19.6).
 - `call({ input })` exécute toujours `fn`, puis écrit le résultat dans le cache. Le cache ne court-circuite jamais `fn`.
-- `getCached({ input })` : synchrone, renvoie le dernier résultat écrit par `call` pour cette entrée, ou `undefined`.
+- `getCached(input)` : synchrone, renvoie le dernier résultat écrit par `call` pour cette entrée, ou `undefined`. L'entrée est positionnelle, comme pour les autres lectures de cache (§9).
 - Sert à la logique et aux commandes (`addDraft`, `clearDone`).
 
 Le type d'un endpoint est le même que celui de `api.create` et de `customize`.
@@ -221,12 +221,10 @@ const stop = observer.subscribe((result) => render(result.data));
 5. Objet exporté `apiStore`, dépôt `api-storecn`.
 6. Abandon de la délégation à `@orpc/tanstack-query` : le cœur construit `queryKey` et `queryOptions` à partir de `ApiClient`.
 
-**Ouvert :**
-7. Un endpoint personnalisé a une clé `[groupe, nom, { input }]` ; `call` exécute toujours `fn` et écrit le résultat ; `getCached` lit le dernier résultat.
-
-**Ouvert :**
-A. `getAllDone` doit être une vue dérivée (`createEndpoint(api.getAll, { select })`) pour suivre le cache de `getAll`, et non un endpoint personnalisé.
-B. Les appels de l'exemple doivent utiliser `call({ input: … })` partout, comme dans la règle §9.
+**Décidé (lot 2) :**
+7. Endpoint personnalisé : clé `[groupe, nom, { input }]`. `call({ input })` exécute toujours `fn` et écrit le résultat dans le cache ; `getCached` lit le dernier résultat écrit. Implémenté (`createCustomEndpoint`) et testé (`endpoint.test.ts`).
+A. `getAllDone` est une vue dérivée : `createEndpoint(api.getAll, { select })`, même clé que `getAll`, pas un endpoint personnalisé (§20). Implémenté et testé (`store.test.ts`).
+B. Les exemples utilisent `call({ input: … })` là où une entrée existe, comme dans la règle §9 (`mutate({ input })` en §15). `getCached`, `invalidate`, `cancel` et `setData` prennent leur clé en argument positionnel, sans option : c'est ce que §9 et le code disent. §10 b est aligné sur cette règle.
 
 ## 18. Plan (après validation)
 
@@ -238,6 +236,8 @@ B. Les appels de l'exemple doivent utiliser `call({ input: … })` partout, comm
 6. Adaptateur oRPC via `convertOrpcClientToApiClient`, test d'intégration contre le contrat HIVELAB.
 7. Migration du modèle `todo` dans HIVELAB, puis suppression du prototype.
 
+**État (lot 2) :** étapes 1 à 5 faites et testées (§19 à §24). Étape 6 : adaptateur fait, mais le test tourne sur un routeur miroir, pas sur le contrat HIVELAB (§21). Étape 7 : hors de ce dépôt.
+
 ## 19. Étape 2 : contrat, client, store (implémenté)
 
 Décisions prises à l'implémentation, à valider :
@@ -245,7 +245,7 @@ Décisions prises à l'implémentation, à valider :
 1. (Remplacé par §24.) `apiProcedure<I, O>()` déclarait une **query** ; `apiMutation<I, O>()` une **mutation**. Il n'y a plus de `kind` : `apiMutation` est retiré.
 2. `createApiClient(contract, factory)` : `factory` ne reçoit pas de configuration en v1. Le typage vérifie le client à la compilation ; l'exécution vérifie que chaque procédure existe, et lève une erreur sinon.
 3. `createApiSlice(groupe, factory)` : typage seul, la vérification se fait dans `createApiClient`.
-4. `createState` n'est pas exposé en v1 : il dépend d'un choix de signaux (signalcn ou autre) qui n'est pas tranché.
+4. `createState` n'est pas exposé en v1 : il dépend d'un choix de signaux (signalcn ou autre) qui n'est pas tranché. **Remplacé :** §23 l'expose dans la fabrique, le moteur est signalcn (ADR 0001).
 5. (Remplacé par §24.) `createTempId()` : compteur par store, désormais des nombres négatifs (`-1`, `-2`…).
 6. Un endpoint personnalisé qui reprend le nom d'une procédure du groupe, ou un nom déjà pris dans le même modèle, est refusé à `createStore`, pas à `defineModel` : la fabrique ne tourne qu'à ce moment-là.
 7. `models` est un sous-ensemble des groupes du contrat : un groupe sans modèle n'apparaît pas dans le store.
@@ -261,7 +261,7 @@ Décisions prises à l'implémentation, à valider :
 - `queryOptions` renvoie les options du parent plus `select`, pour `useQuery`.
 - Surface volontairement réduite : `call`, `getCached`, `queryOptions`. Pas de `fetch`, `invalidate`, `cancel`, `setData`, `customize`. Les écritures passent par le parent.
 - Le parent peut être une query du contrat ou une autre vue dérivée.
-- **Résout §17 A** : `getAllDone` est une vue dérivée de `getAll`, pas un endpoint personnalisé. (Dans l'application HIVELAB, `getAllDone` est revenu à un endpoint personnalisé, voir §24.)
+- **Résout §17 A** : `getAllDone` est une vue dérivée de `getAll`, pas un endpoint personnalisé. (Côté HIVELAB, `getAllDone` était un endpoint personnalisé (§24) : à aligner sur §17 A.)
 
 ## 21. Adaptateur oRPC (implémenté, sous-chemin `orpc`)
 
@@ -330,6 +330,6 @@ Ce paragraphe remplace les points de §19 (1, 5), §21 (kinds) et les mentions d
 
 **Groupes en forme de fonction :** le client oRPC réel expose chaque groupe comme une fonction (proxy), pas comme un objet. `resolveProcedure` accepte objets et fonctions. Le mock en mémoire renvoie des objets, ce qui a masqué le problème ; un test couvre le cas de la fonction.
 
-**Application HIVELAB :** `getAllDone` est un endpoint personnalisé (`createEndpoint("getAllDone", fn)`), à la demande de l'auteur, et non une vue dérivée. Conséquence : `getAllDone.getCached()` ne suit pas l'optimiste de `toggle`. La vue dérivée reste disponible si on veut ce comportement.
+**Application HIVELAB :** `getAllDone` est un endpoint personnalisé (`createEndpoint("getAllDone", fn)`), à la demande de l'auteur, et non une vue dérivée. Conséquence : `getAllDone.getCached()` ne suit pas l'optimiste de `toggle`. La vue dérivée reste disponible si on veut ce comportement. **Révisé par §17 A :** `getAllDone` est une vue dérivée ; HIVELAB est à aligner à l'étape 7 (hors de ce dépôt).
 
 **Vérifié :** tests de la librairie verts, `tsc` propre, `biome` propre. Côté HIVELAB, les tests du modèle et de la démo passent (13/13).
