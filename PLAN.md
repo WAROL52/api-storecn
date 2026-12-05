@@ -23,7 +23,7 @@
 |---|-----|-----------|------|
 | 1 | Dépôt GitHub, `main` et `develop`, protections | — | fait (protections sans checks requis) |
 | 1b | `PLAN.md`, `GLOSSARY.md`, squelette `docs/adr/` | 1 | en PR |
-| 2 | Cœur : SPEC §18 étapes 1 à 6, §17 points 7, A, B. ADR 0001 et 0002 | 1b | à faire |
+| 2 | Cœur : SPEC §18 étapes 1 à 6, §17 points 7, A, B. ADR 0001 et 0002 | 1b | en PR #2 |
 | 3 | Couverture 100 % et `npm run porte`. CI `ci.yml`. Checks requis dans le ruleset | 2 | à faire |
 | 4 | Registry : épingle `signalcn/signals` `v1.0.1`, test d'installation depuis un projet vide | 2 | à faire, parallèle à 5 |
 | 5 | Documentation : guide débutant et référence, VitePress, français | 2 | à faire, parallèle à 4 |
