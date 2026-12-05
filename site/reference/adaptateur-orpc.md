@@ -1,0 +1,58 @@
+# Adaptateur oRPC
+
+Si votre API est écrite avec [oRPC](https://orpc.dev), l'adaptateur transforme votre contrat oRPC en contrat api-storecn, et votre client oRPC en client api-storecn. Le store n'a alors pas besoin de savoir qu'oRPC existe.
+
+Le fichier s'appelle `orpc.ts`. Il est fourni par le paquet optionnel `api-storecn-orpc`.
+
+## Les deux fonctions
+
+- `convertOrpcContractToApiContract(contratOrpc)` : renvoie un contrat api-storecn, à partir d'un routeur de contrat oRPC.
+- `convertOrpcClientToApiClient(clientOrpc)` : renvoie un client api-storecn, à partir du client oRPC.
+
+À l'exécution, la première ne fait que vérifier la forme : chaque procédure doit être un contrat oRPC, sinon elle lève une erreur. Les types, eux, viennent directement de votre contrat oRPC.
+
+## Exemple
+
+L'exemple ci-dessous sert un routeur en mémoire, comme les tests du paquet. Dans une vraie application, votre client oRPC est celui que vous créez avec `@orpc/client` : l'adaptateur ne change pas.
+
+```ts [src/exemples/orpc-adaptateur.ts]
+import { oc } from "@orpc/contract"
+import { createRouterClient, implement } from "@orpc/server"
+import { z } from "zod"
+import { createApiClient, createApiStore } from "../index.ts"
+import { convertOrpcClientToApiClient, convertOrpcContractToApiContract } from "../orpc.ts"
+
+const todoSchema = z.object({ id: z.number(), text: z.string(), done: z.boolean() })
+
+const contratOrpc = {
+  todo: {
+    getAll: oc.output(z.array(todoSchema)),
+    create: oc.input(z.object({ text: z.string().min(1) })).output(todoSchema),
+  },
+}
+
+// Contrat api-storecn, à partir du contrat oRPC.
+export const contrat = convertOrpcContractToApiContract(contratOrpc)
+
+const os = implement(contratOrpc)
+const routeur = os.router({
+  todo: {
+    getAll: os.todo.getAll.handler(() => []),
+    create: os.todo.create.handler(({ input }) => ({ id: 1, text: input.text, done: false })),
+  },
+})
+
+// Client api-storecn, à partir du client oRPC.
+const client = createRouterClient(routeur)
+export const apiClient = createApiClient(contrat, () => convertOrpcClientToApiClient(client))
+
+const apiStore = createApiStore(contrat)
+const todoModele = apiStore.defineModel("todo", ({ api }) => ({ ...api }))
+export const store = apiStore.createStore(apiClient, { todo: todoModele })
+```
+
+## La validation
+
+La validation Zod reste dans oRPC. Si une écriture est refusée (par exemple un texte vide), l'erreur remonte jusqu'à l'appelant de `mutate`, comme pour n'importe quel appel.
+
+Retour : [référence du store](/reference/store).
