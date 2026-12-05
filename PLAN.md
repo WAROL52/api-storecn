@@ -27,7 +27,7 @@
 | 3 | Couverture 100 % et `npm run porte`. CI `ci.yml`. Checks requis dans le ruleset | 2 | fait, PR #5 |
 | 4 | Registry : épingle `signalcn/signals` `v1.0.1`, test d'installation depuis un projet vide | 2 | fait, PR #3 |
 | 5 | Documentation : guide débutant et référence, VitePress, français | 2 | fait, PR #4 |
-| 6 | Skill `skills/api-storecn/SKILL.md`, déploiement Pages, tag `v1.0.0` | 4, 5 | à faire |
+| 6 | Skill `skills/api-storecn/SKILL.md`, déploiement Pages, tag `v1.0.0` | 4, 5 | en PR #7 |
 
 ## Règles de coordination
 
