@@ -6,4 +6,5 @@ Format : `NNNN-titre-en-kebab.md`, numérotées dans l'ordre.
 
 ## Liste
 
-_Aucune pour l'instant. Prévues au lot 2 : 0001 (dépendance à signalcn), 0002 (couverture à 100 %)._
+- [0001](0001-depend-de-signalcn-epingle-v1-0-1.md) : dépendre de signalcn épinglé sur v1.0.1 plutôt que copier le moteur.
+- [0002](0002-couverture-100-sans-exclusion.md) : couverture à 100 % sans exclusion.

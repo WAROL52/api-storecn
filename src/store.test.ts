@@ -5,6 +5,7 @@ import {
   apiProcedure,
   createApiClient,
   createApiContract,
+  createApiSlice,
   createApiStore,
   queryClientOf,
 } from "./index.ts"
@@ -182,4 +183,25 @@ test("createState dans la fabrique : une valeur par store, modifiable par set", 
   a.todo.filter.set("done")
   assert.equal(a.todo.filter.value, "done")
   assert.equal(b.todo.filter.value, "all")
+})
+
+test("createApiSlice : un groupe fourni par tranche, vérifié par createApiClient", async () => {
+  const todoSlice = createApiSlice(contract.todo, () => ({
+    getAll: async () => structuredClone(initial),
+    delete: async ({ id }) => ({ id }),
+  }))
+  const client = createApiClient(contract, () => ({
+    todo: todoSlice,
+    user: { me: async () => ({ name: "ada" }) },
+  }))
+  assert.deepEqual(await client.todo.getAll(undefined), initial)
+  assert.deepEqual(await client.todo.delete({ id: 2 }), { id: 2 })
+})
+
+test("createStore refuse un modèle rangé sous une autre clé", () => {
+  const userModel = apiStore.defineModel("user", ({ api }) => ({ ...api }))
+  assert.throws(
+    () => apiStore.createStore(memoryClient([]), { todo: userModel } as never),
+    /porte le modèle « user »/,
+  )
 })
