@@ -1,0 +1,54 @@
+{
+  "name": "api-storecn",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Store typé par un contrat d'API, distribué comme code source via un registry shadcn.",
+  "scripts": {
+    "test": "node --test src/*.test.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "biome": "biome ci ."
+  },
+  "dependencies": {
+    "@tanstack/query-core": "5.106.1"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.5.15",
+    "@orpc/contract": "^1.16.1",
+    "@orpc/server": "^1.16.1",
+    "@tanstack/react-query": "^5.106.1",
+    "@types/jsdom": "^30.0.0",
+    "@types/node": "24.3.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "jsdom": "^31.0.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "5.9.2",
+    "zod": "^4.6.7"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "peerDependencies": {
+    "@orpc/contract": "^1.16.1",
+    "@tanstack/react-query": "^5.106.1",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8"
+  },
+  "peerDependenciesMeta": {
+    "@orpc/contract": {
+      "optional": true
+    },
+    "@tanstack/react-query": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    }
+  }
+}

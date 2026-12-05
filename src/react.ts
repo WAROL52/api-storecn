@@ -1,0 +1,45 @@
+import { QueryClientProvider } from "@tanstack/react-query"
+import {
+  createContext,
+  createElement,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useSyncExternalStore,
+} from "react"
+import type { State } from "./state.ts"
+import { queryClientOf } from "./store.ts"
+
+const StoreContext = createContext<object | null>(null)
+
+export interface StoreProviderProps<S extends object> {
+  readonly store: S
+  readonly children?: ReactNode
+}
+
+// Fournit le store et son QueryClient aux composants enfants.
+export function StoreProvider<S extends object>({ store, children }: StoreProviderProps<S>) {
+  const queryClient = queryClientOf(store)
+  return createElement(
+    StoreContext.Provider,
+    { value: store },
+    createElement(QueryClientProvider, { client: queryClient }, children),
+  )
+}
+
+// Le type du store est donné par l'appelant : useStore<typeof store>().
+export function useStore<S extends object>(): S {
+  const store = useContext(StoreContext)
+  if (store === null) {
+    throw new Error("api-storecn : useStore doit être appelé sous StoreProvider")
+  }
+  // Le type n'est pas connu de React : c'est l'appelant qui le fixe.
+  return store as S
+}
+
+// Valeur d'un état, mise à jour quand il change. Rendu serveur : valeur initiale.
+export function useSignalValue<T>(state: State<T>): T {
+  const subscribe = useCallback((onChange: () => void) => state.subscribe(onChange), [state])
+  const getSnapshot = useCallback(() => state.peek(), [state])
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
+}

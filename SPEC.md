@@ -1,0 +1,300 @@
+# SPEC : api-storecn
+
+> **Statut :** validé sur le flux et les verbes. Les points encore ouverts sont listés en §17.
+> **Portée :** ce dépôt. Le cœur, l'adaptateur oRPC et le mock en mémoire. HIVELAB installe le paquet via le CLI shadcn.
+> **Remplace** `apps/web/src/lib/orpc-store/SPEC.md` (HIVELAB), qui place `defineModel` et `createStore` dans l'adaptateur. Ce document fait foi.
+
+## 1. But
+
+Un store où les composants ignorent d'où viennent les données. Le même modèle tourne contre le backend réel, un mock en mémoire ou un test, sans réécriture.
+
+TanStack Query porte le cache et les données serveur. signalcn porte l'état local. Le store ne réinvente ni l'un ni l'autre.
+
+## 2. Le flux
+
+```
+1. apiContract      : ApiContract, la forme que le cœur connaît
+2. apiClient        : ApiClient<typeof apiContract>, les appels réels ou mock
+3. apiStore         : createApiStore(apiContract), typé par le contrat seul
+4. modèles          : apiStore.defineModel("todo", factory), sans client
+5. store lié        : apiStore.createStore(apiClient, models, options?)
+```
+
+- Un modèle est défini **une fois**, sans client. Il est lié à un client au `createStore`. C'est ce qui rend le mock gratuit.
+- La clé `"todo"` est typée par le contrat de `apiStore`. Le modèle n'a donc ni type écrit à la main ni import du contrat.
+- Le cœur ne dépend d'aucun paquet oRPC. Seul l'adaptateur en dépend.
+
+## 3. Étape 1 : ApiContract
+
+`ApiContract` est une valeur à l'exécution : les groupes, les noms des procédures, et leurs types. Il ne contient aucun code serveur.
+
+Trois façons de le produire :
+
+```ts
+// a) à plat, avec satisfies
+export const apiContract = {
+  todo: {
+    getAll: apiProcedure<undefined, Todo[]>(),
+    create: apiProcedure<{ text: string }, Todo>(),
+  },
+} satisfies ApiContract;
+
+// b) fabrique
+export const apiContract = createApiContract({ todo: { getAll: apiProcedure<undefined, Todo[]>() } });
+
+// c) adaptateur depuis un contrat oRPC
+export const apiContract = convertOrpcContractToApiContract(orpcContract);
+```
+
+- `apiProcedure<I, O>()` renvoie une valeur vide typée. Il évite de répéter les types.
+- Une entrée optionnelle dans le contrat (`input` absent ou `undefined`) rend l'argument optionnel côté appel.
+
+## 4. Étape 2 : ApiClient
+
+`ApiClient<C>` a la même forme que le contrat, mais chaque procédure est une fonction `(input) => Promise<output>`. C'est le seul endroit où un appel réel a lieu.
+
+```ts
+// assemblé d'un coup
+export const apiClient: ApiClient<typeof apiContract> = createApiClient(apiContract, (config) => ({
+  todo: { getAll: async () => …, create: async ({ text }) => … },
+}));
+
+// ou par tranches
+const todoClient = createApiSlice(apiContract.todo, () => ({ getAll: …, create: … }));
+export const apiClient = createApiClient(apiContract, () => ({ todo: todoClient }));
+
+// ou depuis un client oRPC
+export const apiClient = convertOrpcClientToApiClient(orpcClient);
+```
+
+- Le mock en mémoire est un `createApiClient(apiContract, …)` ordinaire. Il est typé par le même contrat : un mock qui ne respecte pas le contrat ne compile pas.
+- `factory` reçoit la configuration (URL, en-têtes) et retourne les appels par procédure.
+
+## 5. Étape 3 : apiStore
+
+```ts
+export const apiStore = createApiStore(apiContract);
+```
+
+Le store racine ne connaît que le contrat. Il expose `defineModel`.
+
+## 6. Étape 4 : modèles
+
+```ts
+export const todoModel = apiStore.defineModel("todo", ({ api, createState, createEndpoint, createTempId }) => {
+  // …
+  return { ...api, … };
+});
+```
+
+- La fabrique reçoit un contexte : `api`, `createState`, `createEndpoint`, `createTempId`.
+- `api` contient les endpoints par défaut du groupe, typés par le contrat.
+- Ce qu'elle retourne est libre. Aucune clé n'est réservée, la lib n'ajoute rien à l'objet.
+- La fabrique tourne une fois par store, sans effet de bord (ni fetch, ni `effect()`, ni timer).
+
+## 7. Étape 5 : store lié
+
+```ts
+const models = { todo: todoModel, user: userModel };
+
+export const storeOrpc = apiStore.createStore(apiClientOrpc, models);
+export const storeMemory = apiStore.createStore(apiClientInMemory, models);
+```
+
+- `createStore(client, models, options?)` :
+  - `client` doit avoir la forme de `apiContract` ;
+  - les clés de `models` doivent être des groupes du contrat ;
+  - ces deux contrôles sont des erreurs de compilation.
+- `options.queryClient` : optionnel. Par défaut, un `QueryClient` neuf. `StoreProvider` en React enveloppe les enfants dans un `QueryClientProvider` lié à ce client.
+
+## 8. Vocabulaire
+
+| Terme | Sens |
+|---|---|
+| **ApiContract** | forme et types des procédures, valeur à l'exécution |
+| **ApiClient** | appels réels ou mock, même forme que le contrat |
+| **Endpoint** | procédure avec cache : `call`, `refresh`, `getCached`, `invalidate`, `cancel`, `setData`, `customize`, `queryOptions`, `mutationOptions` |
+| **Endpoint personnalisé** | `createEndpoint(nom, fn)` : logique du modèle, sans cache propre (voir §10) |
+| **Modèle** | ce que retourne la fabrique de `defineModel` |
+| **Store** | modèles liés à un client et à un `QueryClient` |
+
+## 9. Surface d'un endpoint
+
+```ts
+endpoint.call({ input? })            // cache d'abord, réseau si absent. Mutation : optimiste puis invalidation
+endpoint.refresh({ input? })         // réseau forcé, met le cache à jour. Lecture seulement
+endpoint.getCached(input?)           // synchrone, cache seul, jamais de réseau. Peut renvoyer undefined
+endpoint.invalidate(input?)          // marque périmé
+endpoint.cancel(input?)              // annule les requêtes en vol
+endpoint.setData(input?, valeur)     // écrit dans le cache
+endpoint.customize({ optimistic, invalidates })   // nouvel endpoint, l'original ne change pas
+endpoint.queryOptions({ input?, … }) // options TanStack, pour useQuery, QueryObserver…
+endpoint.mutationOptions({ … })      // options TanStack, pour useMutation
+```
+
+- `input` est dans sa propre clé : `call({ input })`. Les options futures s'ajoutent à côté, sans collision.
+- `input` est optionnel si le contrat le rend optionnel : `call()` ou `getCached()` suffisent alors.
+- Une mutation n'a pas `refresh` : le type le refuse.
+- Les clés de cache suivent la forme `[groupe, procédure, { input }]`, comme la clé partielle de la liste.
+
+## 10. createEndpoint
+
+Deux formes, distinguées par le premier argument.
+
+**a) Vue dérivée : `createEndpoint(parent, { select })`.**
+- Même clé que le parent, donc cache partagé : l'optimiste d'un côté se voit de l'autre.
+- Surface complète : `call`, `getCached` (synchrone, applique `select` au cache du parent), `queryOptions`.
+- Pas de `refresh` : elle lit toujours le parent.
+
+**b) Endpoint personnalisé : `createEndpoint(nom, fn)`.**
+- Clé de cache : `["<groupe>", nom, { input }]`. Le groupe vient de `defineModel`.
+- `nom` est unique dans le modèle, et ne reprend pas le nom d'une procédure du contrat. Le conflit est signalé à la définition du modèle.
+- `call({ input })` exécute toujours `fn`, puis écrit le résultat dans le cache. Le cache ne court-circuite jamais `fn`.
+- `getCached({ input })` : synchrone, renvoie le dernier résultat écrit par `call` pour cette entrée, ou `undefined`.
+- Sert à la logique et aux commandes (`addDraft`, `clearDone`).
+
+Le type d'un endpoint est le même que celui de `api.create` et de `customize`.
+
+## 11. Retour de `call`
+
+`call` renvoie **toujours une Promise**, même quand `fn` est synchrone. Un seul type de retour, quel que soit l'endpoint.
+
+## 12. Mutations : règles
+
+1. `call` sur une mutation annule les requêtes en vol des cibles, prend un instantané, applique le patch optimiste.
+2. `onError` restaure l'instantané **seulement si aucune autre mutation du groupe n'est en vol**. Sinon il ne touche pas au cache.
+3. `onSettled` : la dernière mutation du groupe à se terminer invalide le groupe.
+4. Invalidation par défaut : tout le groupe. `customize({ invalidates })` la remplace, `[]` la désactive.
+5. Ordre des callbacks : ceux du store d'abord, puis ceux de l'appelant. Jamais écrasés.
+6. `onMutate` n'est pas exposé à l'appelant.
+7. Le compteur de mutations en vol est porté par le groupe, pas par le `QueryClient`.
+
+**Limites assumées :** si deux mutations se chevauchent et que la première échoue, l'écran garde son optimiste jusqu'à la fin de la dernière. Si le réseau est coupé, l'invalidation échoue aussi et l'écran reste faux jusqu'au prochain refetch.
+
+**Comportement voulu, à documenter :** une action qui lit `getCached()` puis appelle `remove` agit sur ce que le cache connaît, pas sur l'état du serveur. Si le serveur a changé, elle peut échouer sur un id déjà supprimé ou manquer un nouvel élément. Pour un résultat sûr, `call` est la bonne fonction.
+
+## 13. Immutabilité
+
+`Object.freeze` sur les endpoints retournés. Les signaux de `createState` restent modifiables, uniquement via `set()`.
+
+## 14. Usage React
+
+```tsx
+<StoreProvider store={store}>{children}</StoreProvider>
+
+const { todo } = useStore();
+const list = useQuery(todo.getAll.queryOptions());
+const remove = useMutation(todo.delete.mutationOptions());
+const form = useSignalValue(todo.form);
+const addDraft = useSignalValue(todo.commands.addDraft);
+```
+
+## 15. Usage vanilla
+
+```ts
+const store = apiStore.createStore(apiClient, models);
+const { todo } = store;
+
+await todo.getAll.call();
+await todo.toggle.call({ input: { id: "t1", completed: true } });
+todo.getAllDone.getCached();
+
+const observer = new QueryObserver(queryClient, todo.getAll.queryOptions());
+const stop = observer.subscribe((result) => render(result.data));
+```
+
+## 16. Hors v1
+
+- `infiniteOptions` (pagination) : passage direct, ajouté quand un cas réel l'exige.
+- Flux `streamed` et `live` : hors v1.
+- Pont cache vers signaux (`watch`) : hors v1.
+- Persistance intégrée : hors v1, le `QueryClient` fourni peut être persisté.
+
+## 17. Décisions et points ouverts
+
+**Décidé :**
+1. `StoreProvider` enveloppe les enfants dans un `QueryClientProvider` lié au `queryClient` du store.
+2. Pas de règle « sync / async » sur les actions : il n'y a plus d'actions. `getCached` existe sur les vues dérivées (§10 a) et sur les endpoints personnalisés (§10 b), où il renvoie le dernier résultat de `call`.
+3. `Object.freeze` sur les endpoints retournés.
+4. Adaptateur oRPC en sous-chemin `api-storecn/orpc`, pas de paquet séparé.
+5. Objet exporté `apiStore`, dépôt `api-storecn`.
+6. Abandon de la délégation à `@orpc/tanstack-query` : le cœur construit `queryKey` et `queryOptions` à partir de `ApiClient`.
+
+**Ouvert :**
+7. Un endpoint personnalisé a une clé `[groupe, nom, { input }]` ; `call` exécute toujours `fn` et écrit le résultat ; `getCached` lit le dernier résultat.
+
+**Ouvert :**
+A. `getAllDone` doit être une vue dérivée (`createEndpoint(api.getAll, { select })`) pour suivre le cache de `getAll`, et non un endpoint personnalisé.
+B. Les appels de l'exemple doivent utiliser `call({ input: … })` partout, comme dans la règle §9.
+
+## 18. Plan (après validation)
+
+1. Renommer et réécrire le cœur autour de `ApiContract` et `ApiClient` (§3, §4).
+2. `createApiStore`, `defineModel`, `createStore` avec contrôles de type (§5, §6, §7).
+3. Endpoints : `call`, `refresh`, `getCached`, maintenance, `customize` (§9, §12).
+4. `createEndpoint` : vues dérivées et endpoints personnalisés (§10, §11).
+5. Adaptateur mémoire via `createApiClient` (§4).
+6. Adaptateur oRPC via `convertOrpcClientToApiClient`, test d'intégration contre le contrat HIVELAB.
+7. Migration du modèle `todo` dans HIVELAB, puis suppression du prototype.
+
+## 19. Étape 2 : contrat, client, store (implémenté)
+
+Décisions prises à l'implémentation, à valider :
+
+1. `apiProcedure<I, O>()` déclare une **query** ; `apiMutation<I, O>()` déclare une **mutation**. Le `kind` vit dans le contrat, donc le cœur sait quelles méthodes exposer (`refresh` seulement sur les queries).
+2. `createApiClient(contract, factory)` : `factory` ne reçoit pas de configuration en v1. Le typage vérifie le client à la compilation ; l'exécution vérifie que chaque procédure existe, et lève une erreur sinon.
+3. `createApiSlice(groupe, factory)` : typage seul, la vérification se fait dans `createApiClient`.
+4. `createState` n'est pas exposé en v1 : il dépend d'un choix de signaux (signalcn ou autre) qui n'est pas tranché.
+5. `createTempId()` : compteur par store, `tmp-1`, `tmp-2`…
+6. Un endpoint personnalisé qui reprend le nom d'une procédure du groupe, ou un nom déjà pris dans le même modèle, est refusé à `createStore`, pas à `defineModel` : la fabrique ne tourne qu'à ce moment-là.
+7. `models` est un sous-ensemble des groupes du contrat : un groupe sans modèle n'apparaît pas dans le store.
+8. `options.queryClient` est utilisé tel quel. Sans lui, un `QueryClient` neuf est créé. `queryClientOf(store)` le relit pour `StoreProvider`.
+9. `defineModel` refuse à l'exécution un groupe absent du contrat, en plus du contrôle de type.
+10. Cible TypeScript passée à ES2022 (`Object.hasOwn`), cohérent avec Node 22.18+.
+
+**Vérifié :** `tsc` propre, `biome ci` propre, 22 tests passent. Les erreurs de type attendues (groupe inconnu, clé de `models` inconnue, `refresh` sur une mutation, client incomplet) sont testées par `@ts-expect-error`, que `tsc` vérifie.
+
+## 20. Vues dérivées (implémenté)
+
+- `createEndpoint(parent, { select })` : même clé de cache que le parent. `call` passe par le parent puis applique `select`. `getCached` lit le cache du parent puis applique `select`, sans réseau.
+- `queryOptions` renvoie les options du parent plus `select`, pour `useQuery`.
+- Surface volontairement réduite : `call`, `getCached`, `queryOptions`. Pas de `refresh`, `invalidate`, `cancel`, `setData`, `customize`. Les écritures passent par le parent.
+- Le parent peut être une query du contrat ou une autre vue dérivée.
+- **Résout §17 A** : `getAllDone` est une vue dérivée de `getAll`, pas un endpoint personnalisé.
+
+## 21. Adaptateur oRPC (implémenté, sous-chemin `orpc`)
+
+- `convertOrpcContractToApiContract(contrat, kinds)` : chaque procédure reçoit son `kind` **explicitement**. oRPC ne dit pas si une procédure lit ou écrit : le verbe HTTP par défaut est POST, même pour `todo.getAll`. Un kind manquant ou un kind hors `query`/`mutation` est refusé à l'exécution, et le type l'impose à la compilation.
+- `convertOrpcClientToApiClient(client)` : une procédure oRPC est déjà `(input, options?) => Promise<sortie>`. Le type se déduit du client, sans repasser par le contrat. La conversion est une identité à l'exécution.
+- Les types de entrée et sortie viennent de `InferContractRouterInputs` et `InferContractRouterOutputs` (types seulement). Le cœur n'importe rien d'oRPC.
+- `@orpc/contract` est une peer dependency optionnelle, pour les types.
+- Le fichier est `src/orpc.ts` ; l'exposition en `api-storecn/orpc` viendra avec le paquet (`exports`).
+
+**Vérifié :**
+- `src/orpc.test.ts` : 6 tests sur un routeur oRPC réel (`implement` + `createRouterClient`, validation Zod comprise).
+- Contrat HIVELAB `todo.contract.ts` : typecheck contre le vrai contrat, avec une vérification temporaire supprimée ensuite. Le test n'a pas été exécuté à l'exécution, parce que les fichiers HIVELAB importent sans extension et ne se chargent pas dans Node.
+
+**Écart avec le plan :** le test d'intégration tourne sur un routeur miroir dans ce dépôt, pas sur le contrat HIVELAB lui-même. Lancer le vrai contrat à l'exécution demande un chemin partagé ou un paquet installé dans HIVELAB.
+
+## 22. React : StoreProvider et useStore (implémenté)
+
+- `<StoreProvider store={store}>` enveloppe les enfants dans un `QueryClientProvider` lié au `QueryClient` du store (§17.1), et fournit le store par contexte.
+- `useStore<typeof store>()` lit le store. Le type vient de l'appelant : React ne connaît pas le type du store. Hors `StoreProvider`, l'appel lève une erreur.
+- `useQuery(todo.getAll.queryOptions())` et `useMutation(todo.delete.mutationOptions())` s'utilisent directement, avec les options TanStack.
+- Les tests font un rendu serveur (`renderToString`) ou un rendu client dans jsdom (`use-signal-value.test.ts`, `createRoot` + `act`). Pas de JSX (`createElement`), donc pas de configuration TSX. jsdom 31 exige Node ^22.22.2 ou ^24.15.0 ; `engines` reste `>=22.18` car jsdom n'est qu'une devDependency de test.
+
+**Non fait :** `useSignalValue` et `createState`. Ils dépendent du choix de signaux (signalcn ou autre), toujours ouvert.
+
+## 23. signalcn : état local (implémenté)
+
+- signalcn est installé dans le dépôt par la CLI shadcn : `npx shadcn@4.10.0 add WAROL52/signalcn/signals --yes`. Le fichier `signals.ts` arrive dans `src/` (`--path src`, sans quoi la CLI le pose à la racine) ; `components.json` (`"tsx": true`) est versionné.
+- `src/signals.ts` est une copie vendorée : exclu de Biome (`biome.json`), à ne pas modifier à la main. La mise à jour passe par la CLI.
+- `lib` inclut `ESNext.Disposable` : `signals.ts` utilise `Symbol.dispose`.
+- `createState(initial)` : `value` (lecture), `peek()`, `set(v)`, `update(fn)`, `subscribe(fn)`. Le signal reste privé. Chaque store a ses propres états.
+- `createState` est dans la fabrique de modèle (`ModelContext`).
+- `subscribe` appelle `fn` tout de suite avec la valeur courante, puis à chaque changement. Vérifié par test.
+- `useSignalValue(state)` : `useSyncExternalStore` sur `subscribe`, avec la valeur initiale en rendu serveur.
+
+**Vérifié dans jsdom :** le rendu suit `set` et `update`, et le désabonnement se fait au démontage. Pas encore testé dans un vrai navigateur.
+
+**Pour un consommateur :** `api-storecn` déclare `WAROL52/signalcn/signals` en `registryDependencies` dans `registry.json`. Les fichiers d'`api-storecn` sont posés à la racine du projet (`~/`), à côté de `signals.ts`, pour que l'import `./signals.ts` reste valide. Trois items : `api-storecn` (cœur), `api-storecn-orpc`, `api-storecn-react` (dépendent de `WAROL52/api-storecn/api-storecn`, donc résolus seulement après publication sur GitHub). Vérifié en local : l'item cœur s'installe dans un projet jetable (6 fichiers + `signals.ts`) et type-check ; les items oRPC et React ne sont pas testés en installation.

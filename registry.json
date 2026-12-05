@@ -1,0 +1,69 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry.json",
+  "name": "api-storecn",
+  "homepage": "https://github.com/WAROL52/api-storecn",
+  "items": [
+    {
+      "name": "api-storecn",
+      "type": "registry:file",
+      "description": "Store typé par un contrat d'API (cœur, sans oRPC ni React).",
+      "dependencies": ["@tanstack/query-core@5.106.1"],
+      "registryDependencies": ["WAROL52/signalcn/signals"],
+      "files": [
+        {
+          "path": "src/contract.ts",
+          "type": "registry:file",
+          "target": "~/contract.ts"
+        },
+        {
+          "path": "src/endpoint.ts",
+          "type": "registry:file",
+          "target": "~/endpoint.ts"
+        },
+        {
+          "path": "src/state.ts",
+          "type": "registry:file",
+          "target": "~/state.ts"
+        },
+        {
+          "path": "src/store.ts",
+          "type": "registry:file",
+          "target": "~/store.ts"
+        },
+        {
+          "path": "src/index.ts",
+          "type": "registry:file",
+          "target": "~/index.ts"
+        }
+      ]
+    },
+    {
+      "name": "api-storecn-orpc",
+      "type": "registry:file",
+      "description": "Adaptateur : convertit un contrat et un client oRPC.",
+      "dependencies": ["@orpc/contract"],
+      "registryDependencies": ["WAROL52/api-storecn/api-storecn"],
+      "files": [
+        {
+          "path": "src/orpc.ts",
+          "type": "registry:file",
+          "target": "~/orpc.ts"
+        }
+      ]
+    },
+    {
+      "name": "api-storecn-react",
+      "type": "registry:file",
+      "description": "Hooks React : StoreProvider, useStore, useSignalValue.",
+      "dependencies": ["@tanstack/react-query", "react"],
+      "registryDependencies": ["WAROL52/api-storecn/api-storecn"],
+      "files": [
+        {
+          "path": "src/react.ts",
+          "type": "registry:file",
+          "target": "~/react.ts"
+        }
+      ]
+    }
+  ]
+}
