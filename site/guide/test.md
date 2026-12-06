@@ -63,7 +63,7 @@ Ils ne vérifient pas le réseau. Pour cela, il faut un test d'intégration avec
 
 ## Pièges fréquents
 
-- Un test qui échoue avec « absente du client » : le mock ne fournit pas un appel du contrat. Ajoutez-le.
+- Un test qui échoue avec "is missing from the client" : le mock ne fournit pas un appel du contrat. Ajoutez-le.
 - Un test qui lit une valeur ancienne : après une écriture, utilisez `fetch()` et non `call()`.
 - Des tests qui s'influencent : chaque test crée son propre store et son propre mock. Ne partagez pas une variable entre deux tests.
 

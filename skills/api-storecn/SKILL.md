@@ -161,9 +161,9 @@ Lancez `npm test`. Chaque test crée son propre store et son propre mock, et ne 
 
 ## Pièges fréquents
 
-- « absente du client » : le client ou le mock ne fournit pas une procédure du contrat. Ajoutez-la.
+- "is missing from the client" : le client ou le mock ne fournit pas une procédure du contrat. Ajoutez-la.
 - Une valeur périmée après une écriture : utilisez `fetch()`, pas `call()`.
-- Un hook React qui lève une erreur : `useStore` doit être appelé sous `StoreProvider` (paquet `api-storecn-react`).
+- Un hook React qui lève une erreur : `useStore` must be called under `StoreProvider` (paquet `api-storecn-react`).
 - Un test React en `.tsx` : `node --test` ne lit pas le JSX. Utilisez un lanceur qui le compile.
 
 Référence complète : https://warol52.github.io/api-storecn/ (guide pas à pas, guides React, Vanilla et bonnes méthodes, référence de l'API, glossaire).

@@ -31,7 +31,7 @@ export function StoreProvider<S extends object>({ store, children }: StoreProvid
 export function useStore<S extends object>(): S {
   const store = useContext(StoreContext)
   if (store === null) {
-    throw new Error("api-storecn : useStore doit être appelé sous StoreProvider")
+    throw new Error("api-storecn: useStore must be called under StoreProvider")
   }
   // Le type n'est pas connu de React : c'est l'appelant qui le fixe.
   return store as S

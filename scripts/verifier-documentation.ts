@@ -37,13 +37,13 @@ const config = readFileSync(join(site, ".vitepress", "config.mts"), "utf8")
 const base = /base:\s*"([^"]+)"/.exec(config)?.[1]
 const nomDepot = JSON.parse(readFileSync(join(racine, "package.json"), "utf8")).name as string
 if (base !== `/${nomDepot}/`) {
-  erreurs.push(`base « ${base} » ne correspond pas au dépôt : attendu « /${nomDepot}/ »`)
+  erreurs.push(`base "${base}" does not match the repository: expected "/${nomDepot}/"`)
 }
 
 // 2. Le glossaire doit être lié depuis la doc.
 const pages = fichiers(site, (nom) => nom.endsWith(".md"))
 if (!pages.some((page) => readFileSync(page, "utf8").includes("GLOSSARY.md"))) {
-  erreurs.push("aucune page ne renvoie vers GLOSSARY.md")
+  erreurs.push("no page links to GLOSSARY.md")
 }
 
 // 3. Les exemples titrés se compilent, ensemble, dans un petit projet qui reproduit src/.
@@ -77,7 +77,7 @@ for (const page of pages) {
     }
     const chemin = entete[2] ?? ""
     if (!chemin.startsWith("src/") || vus.has(chemin)) {
-      erreurs.push(`${page} : titre d'exemple invalide ou en double : « ${chemin} »`)
+      erreurs.push(`${page}: example title is invalid or duplicated: "${chemin}"`)
       continue
     }
     vus.add(chemin)
@@ -121,17 +121,17 @@ if (exemples > 0) {
   try {
     execFileSync(process.execPath, [tsc, "-p", join(bac, "tsconfig.json")], { stdio: "inherit" })
   } catch {
-    erreurs.push("les exemples ne compilent pas (voir les erreurs ci-dessus)")
+    erreurs.push("the examples do not compile (see the errors above)")
   }
 }
 
-if (!existsSync(join(site, "index.md"))) erreurs.push("site/index.md est absent")
+if (!existsSync(join(site, "index.md"))) erreurs.push("site/index.md is missing")
 
 if (erreurs.length > 0) {
-  for (const erreur of erreurs) console.error(`documentation : ${erreur}`)
+  for (const erreur of erreurs) console.error(`documentation: ${erreur}`)
   process.exitCode = 1
 } else {
   console.log(
-    `documentation : base ok (« ${base} »), glossaire lié, ${exemples} exemple(s) compilé(s), ${fragments} fragment(s) non compilé(s).`,
+    `documentation: base ok ("${base}"), glossary linked, ${exemples} example(s) compiled, ${fragments} fragment(s) not compiled.`,
   )
 }

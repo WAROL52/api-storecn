@@ -35,7 +35,7 @@ try {
     { cwd: racine, stdio: ["ignore", "inherit", "inherit"] },
   )
   if (run.status !== 0) {
-    console.error("couverture : les tests échouent, pas de mesure valable")
+    console.error("coverage: tests fail, no valid measurement")
     process.exit(1)
   }
 
@@ -56,24 +56,24 @@ try {
   const echecs = []
   for (const source of sources) {
     if (!fichiers.has(source))
-      echecs.push(`${source} : absent du rapport (jamais chargé par les tests)`)
+      echecs.push(`${source}: missing from the report (never loaded by the tests)`)
   }
   for (const [nom, mesure] of fichiers) {
     if (vendores.has(nom)) continue
     for (const [type, [couverts, total]] of Object.entries(mesure)) {
       if (couverts !== total) {
         const pct = ((100 * couverts) / total).toFixed(2)
-        echecs.push(`${nom} : ${type} ${couverts}/${total} (${pct} %)`)
+        echecs.push(`${nom}: ${type} ${couverts}/${total} (${pct}%)`)
       }
     }
   }
 
   if (echecs.length > 0) {
-    console.error("couverture : sous 100 %")
+    console.error("coverage: below 100%")
     for (const ligne of echecs) console.error(`  - ${ligne}`)
     process.exit(1)
   }
-  console.log(`couverture : 100 % (lignes, branches, fonctions) sur ${fichiers.size} fichiers`)
+  console.log(`coverage: 100% (lines, branches, functions) across ${fichiers.size} files`)
 } finally {
   rmSync(dossier, { recursive: true, force: true })
 }

@@ -14,7 +14,7 @@ const todos = await client.todo.getAll(undefined)
 
 À la création, `createApiClient` contrôle que chaque procédure existe. Si une manque, elle lève cette erreur (le message est celui du code) :
 
-> api-storecn : la procédure « todo.delete » est absente du client
+> api-storecn: procedure "todo.delete" is missing from the client
 
 ## `createApiSlice(group, factory)`
 
