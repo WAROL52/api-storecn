@@ -2,6 +2,7 @@ import { QueryClientProvider } from "@tanstack/react-query"
 import {
   createContext,
   createElement,
+  type ReactElement,
   type ReactNode,
   useCallback,
   useContext,
@@ -35,6 +36,45 @@ export function useStore<S extends object>(): S {
   }
   // Le type n'est pas connu de React : c'est l'appelant qui le fixe.
   return store as S
+}
+
+export interface StoreContext<S extends object> {
+  // Sans prop store, c'est le store passé à createStoreContext qui est fourni.
+  readonly StoreProvider: (props: {
+    readonly store?: S
+    readonly children?: ReactNode
+  }) => ReactElement
+  // Le type vient de createStoreContext : aucun générique à écrire.
+  readonly useStore: () => S
+}
+
+// Crée un provider et un hook liés au type du store. Chaque appel a son propre contexte.
+export function createStoreContext<S extends object>(defaultStore: S): StoreContext<S> {
+  const Context = createContext<S | null>(null)
+
+  function StoreProvider({
+    store = defaultStore,
+    children,
+  }: {
+    readonly store?: S
+    readonly children?: ReactNode
+  }) {
+    return createElement(
+      Context.Provider,
+      { value: store },
+      createElement(QueryClientProvider, { client: queryClientOf(store) }, children),
+    )
+  }
+
+  function useStore(): S {
+    const store = useContext(Context)
+    if (store === null) {
+      throw new Error("api-storecn: useStore must be called under StoreProvider")
+    }
+    return store
+  }
+
+  return { StoreProvider, useStore }
 }
 
 // Valeur d'un état, mise à jour quand il change. Rendu serveur : valeur initiale.

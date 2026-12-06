@@ -4,7 +4,11 @@ Vocabulaire du domaine. Pas de détail d'implémentation ici : voir le SPEC et l
 
 **Contrat** (`ApiContract`)
 La forme de l'API : ses groupes et ses procédures, avec leurs types. Une valeur sans code serveur.
-_À éviter_ : schéma, spécification.
+_À éviter_ : spécification.
+
+**Schéma**
+Un validateur qui suit la spécification Standard Schema (Zod, Valibot, ArkType…), passé à `.input`, `.output` ou `.errors`. Il sert aux types ; api-storecn ne l'appelle pas encore pour valider.
+_À éviter_ : validateur, DTO.
 
 **Client** (`ApiClient`)
 Ce qui exécute réellement les appels : une fonction par procédure du contrat. C'est le seul endroit où un appel réseau a lieu.

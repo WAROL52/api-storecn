@@ -51,6 +51,7 @@ export default defineConfig({
             { text: "Store", link: "/reference/store" },
             { text: "Modèle", link: "/reference/model" },
             { text: "Vue dérivée", link: "/reference/derived-view" },
+            { text: "Standard Schema", link: "/reference/standard-schema" },
             { text: "Adaptateur oRPC", link: "/reference/orpc-adapter" },
           ],
         },

@@ -10,7 +10,7 @@ import {
   createApiStore,
   queryClientOf,
 } from "./index.ts"
-import { StoreProvider, useSignalValue, useStore } from "./react.ts"
+import { createStoreContext, StoreProvider, useSignalValue, useStore } from "./react.ts"
 import { createState } from "./state.ts"
 
 interface Todo {
@@ -69,6 +69,68 @@ test("useStore hors StoreProvider est refusé", () => {
     return null
   }
   assert.throws(() => renderToString(createElement(Probe)), /StoreProvider/)
+})
+
+const { StoreProvider: BoundProvider, useStore: useBoundStore } = createStoreContext(makeStore())
+
+test("createStoreContext : sans prop store, le store passé à la fabrique est fourni", () => {
+  const bound = makeStore()
+  const { StoreProvider, useStore } = createStoreContext(bound)
+  function Probe() {
+    return createElement("span", null, String(useStore() === bound))
+  }
+  const html = renderToString(createElement(StoreProvider, null, createElement(Probe)))
+  assert.equal(html, "<span>true</span>")
+})
+
+test("createStoreContext : la prop store remplace le store par défaut", () => {
+  const bound = makeStore()
+  const other = makeStore()
+  const { StoreProvider, useStore } = createStoreContext(bound)
+  function Probe() {
+    return createElement("span", null, String(useStore() === other))
+  }
+  const html = renderToString(createElement(StoreProvider, { store: other }, createElement(Probe)))
+  assert.equal(html, "<span>true</span>")
+})
+
+test("createStoreContext : le QueryClient est celui du store fourni", () => {
+  const other = makeStore()
+  const { StoreProvider } = createStoreContext(makeStore())
+  function Probe() {
+    return createElement("span", null, String(useQueryClient() === queryClientOf(other)))
+  }
+  const html = renderToString(createElement(StoreProvider, { store: other }, createElement(Probe)))
+  assert.equal(html, "<span>true</span>")
+})
+
+test("createStoreContext : useStore hors provider est refusé", () => {
+  const { useStore } = createStoreContext(makeStore())
+  function Probe() {
+    useStore()
+    return null
+  }
+  assert.throws(() => renderToString(createElement(Probe)), /StoreProvider/)
+})
+
+test("createStoreContext : useStore est typé par le store, sans générique", () => {
+  const { useStore: hook } = createStoreContext(makeStore())
+  // Vérifié par tsc : le type du store vient de createStoreContext, sans générique.
+  type Store = ReturnType<typeof hook>
+  // Vérifié par tsc : cette fonction ne s'exécute pas.
+  function typeChecks(store: Store) {
+    const text: string = store.todo.getAll.queryKey(undefined)[0] as string
+    // @ts-expect-error : ce groupe n'existe pas dans le contrat
+    void store.user
+    return text
+  }
+  void typeChecks
+  function Probe() {
+    const store = useBoundStore()
+    return createElement("span", null, store.todo.getAll.queryKey(undefined)[0] as string)
+  }
+  const html = renderToString(createElement(BoundProvider, null, createElement(Probe)))
+  assert.equal(html, "<span>todo</span>")
 })
 
 test("useSignalValue rend la valeur initiale de l'état", () => {

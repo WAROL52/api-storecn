@@ -1,20 +1,29 @@
 // Erreurs : classe commune, erreurs déclarées dans le contrat, et les helpers safe et isDefinedError.
 // Forme calquée sur ORPCError (code, message, data, defined, cause). Aucune notion HTTP ici : c'est l'adaptateur.
+import type { InferOutput, StandardSchemaV1 } from "./contract.ts"
 
 // Marqueur de type seul : le type des données d'une erreur déclarée, sans schéma à l'exécution.
+// Préférez un schéma Standard Schema : `data: z.object({...})`. Ce marqueur reste pour les cas sans schéma.
 export interface ApiErrorData<T> {
   readonly "~data"?: T
 }
 
-// Helper, comme apiProcedure : renvoie une valeur vide, typée par T. Un schéma remplacera ceci plus tard.
+// Helper : renvoie une valeur vide, typée par T. Ne valide rien.
 export function apiErrorData<T>(): ApiErrorData<T> {
   return {}
 }
 
-export type ApiErrorMap = Readonly<Record<string, { readonly data?: ApiErrorData<unknown> }>>
+// Donnée d'une erreur déclarée : un schéma Standard Schema, ou le marqueur apiErrorData.
+export type ApiErrorDataSchema = ApiErrorData<unknown> | StandardSchemaV1<unknown, unknown>
+
+export type ApiErrorMap = Readonly<Record<string, { readonly data?: ApiErrorDataSchema }>>
 export type NoErrors = Record<never, never>
 
-export type ApiErrorDataOf<D> = D extends { readonly data: ApiErrorData<infer T> } ? T : undefined
+export type ApiErrorDataOf<D> = D extends { readonly data: infer S extends StandardSchemaV1 }
+  ? InferOutput<S>
+  : D extends { readonly data: ApiErrorData<infer T> }
+    ? T
+    : undefined
 
 export interface ApiErrorOptions<TData> {
   readonly message?: string
