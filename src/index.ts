@@ -4,6 +4,7 @@ export type {
   ApiGroup,
   ApiGroupClient,
   ApiProcedure,
+  ApiProcedureBuilder,
 } from "./contract.ts"
 export {
   apiProcedure,
@@ -24,6 +25,18 @@ export type {
   ReadableEndpoint,
   Updater,
 } from "./endpoint.ts"
+export type {
+  ApiCall,
+  ApiErrorData,
+  ApiErrorDataOf,
+  ApiErrorMap,
+  ApiErrorOf,
+  DeclaredError,
+  NoErrors,
+  SafeResult,
+  SafeTuple,
+} from "./errors.ts"
+export { ApiError, apiErrorData, isDefinedError, safe } from "./errors.ts"
 export type { State } from "./state.ts"
 export { createState } from "./state.ts"
 export type {

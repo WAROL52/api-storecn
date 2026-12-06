@@ -4,7 +4,7 @@ Le mock est déjà un faux serveur. Il ne reste qu'à écrire les tests.
 
 Node.js fournit son propre lanceur de tests (`node:test`) et l'assertion (`node:assert`). Rien à installer.
 
-## Le script npm
+## Le script pnpm
 
 Dans votre `package.json`, ajoutez un script :
 
@@ -16,7 +16,7 @@ Dans votre `package.json`, ajoutez un script :
 }
 ```
 
-Lancez-le avec `npm test`.
+Lancez-le avec `pnpm test`.
 
 ## Un premier test
 

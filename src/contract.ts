@@ -1,17 +1,41 @@
 // Contrat : forme et types des procédures. Valeur à l'exécution, sans code serveur.
+import type { ApiCall, ApiErrorMap, NoErrors } from "./errors.ts"
 
 // Une procédure ne dit pas si elle lit ou écrit : l'appelant choisit call (lecture) ou mutate (écriture).
-export interface ApiProcedure<TInput = unknown, TOutput = unknown> {
+export interface ApiProcedure<
+  TInput = unknown,
+  TOutput = unknown,
+  TErrors extends ApiErrorMap = NoErrors,
+> {
   // Types seulement : apiProcedure ne garde ni entrée ni sortie à l'exécution.
-  readonly "~types"?: { readonly input: TInput; readonly output: TOutput }
+  readonly "~types"?: { readonly input: TInput; readonly output: TOutput; readonly errors: TErrors }
+  // Codes des erreurs déclarées : les seuls qui deviennent « déclarée » à l'exécution.
+  readonly "~errors": readonly string[]
+}
+
+// Procédure avant ou après .errors(...). Chaque appel renvoie une nouvelle procédure.
+export interface ApiProcedureBuilder<TInput, TOutput, TErrors extends ApiErrorMap>
+  extends ApiProcedure<TInput, TOutput, TErrors> {
+  errors<const E extends ApiErrorMap>(declared: E): ApiProcedureBuilder<TInput, TOutput, E>
 }
 
 export type ApiGroup = Readonly<Record<string, ApiProcedure>>
 export type ApiContract = Readonly<Record<string, ApiGroup>>
 
 // Procédure du contrat, sans kind : lecture et écriture passent par les mêmes endpoints.
-export function apiProcedure<TInput, TOutput>(): ApiProcedure<TInput, TOutput> {
-  return {}
+export function apiProcedure<TInput, TOutput>(): ApiProcedureBuilder<TInput, TOutput, NoErrors> {
+  return procedureWithErrors<TInput, TOutput, NoErrors>([])
+}
+
+function procedureWithErrors<TInput, TOutput, TErrors extends ApiErrorMap>(
+  codes: readonly string[],
+): ApiProcedureBuilder<TInput, TOutput, TErrors> {
+  return {
+    "~errors": Object.freeze([...codes]),
+    errors<const E extends ApiErrorMap>(declared: E): ApiProcedureBuilder<TInput, TOutput, E> {
+      return procedureWithErrors<TInput, TOutput, E>(Object.keys(declared))
+    },
+  }
 }
 
 export function createApiContract<const C extends ApiContract>(contract: C): C {
@@ -19,7 +43,9 @@ export function createApiContract<const C extends ApiContract>(contract: C): C {
 }
 
 export type ProcedureFn<P> =
-  P extends ApiProcedure<infer I, infer O> ? (input: I) => Promise<O> : never
+  P extends ApiProcedure<infer I, infer O, infer E extends ApiErrorMap>
+    ? (input: I) => ApiCall<O, E>
+    : never
 
 export type ApiGroupClient<G extends ApiGroup> = { readonly [K in keyof G]: ProcedureFn<G[K]> }
 export type ApiClient<C extends ApiContract> = { readonly [K in keyof C]: ApiGroupClient<C[K]> }
