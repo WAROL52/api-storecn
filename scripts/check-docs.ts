@@ -1,5 +1,5 @@
 // Vérifie la documentation : base de VitePress, lien vers le glossaire, et compilation des exemples.
-// Lancé par « npm run documentation ». Les exemples sont les blocs ts/tsx qui portent un titre entre crochets.
+// Lancé par « npm run docs:check ». Les exemples sont les blocs ts/tsx qui portent un titre entre crochets.
 import { execFileSync } from "node:child_process"
 import {
   existsSync,
