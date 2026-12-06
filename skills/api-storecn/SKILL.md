@@ -209,6 +209,7 @@ Lancez `pnpm test`. Chaque test crée son propre store et son propre mock, et ne
 - **Erreurs là où on peut agir** : `mutate` rejette ; c'est l'appelant qui décide de ce que voit l'utilisateur.
 - **Valider sur le serveur** : le paquet ne valide rien à l'exécution. Avec oRPC, c'est le schéma du serveur qui refuse une entrée invalide.
 - **Mock et client sur le même contrat**, et un store neuf par test.
+- **Plugin TanStack Query** (persistance, etc.) : le brancher sur le `QueryClient` du store (`createStore(client, models, { queryClient })`), à la même version que `@tanstack/query-core`. Voir [Ajouter un plugin](https://warol52.github.io/api-storecn/guide/plugins).
 
 Détails et exemples : [Modèles](https://warol52.github.io/api-storecn/guide/models) et [Bonnes méthodes](https://warol52.github.io/api-storecn/guide/best-practices).
 
