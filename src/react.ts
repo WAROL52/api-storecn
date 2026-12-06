@@ -1,5 +1,6 @@
 import { QueryClientProvider } from "@tanstack/react-query"
 import {
+  type Context,
   createContext,
   createElement,
   type ReactElement,
@@ -11,6 +12,26 @@ import {
 import type { State } from "./state.ts"
 import { queryClientOf } from "./store.ts"
 
+function provideStore<S extends object>(
+  context: Context<S | null>,
+  store: S,
+  children: ReactNode,
+): ReactElement {
+  return createElement(
+    context.Provider,
+    { value: store },
+    createElement(QueryClientProvider, { client: queryClientOf(store) }, children),
+  )
+}
+
+function useProvidedStore<S extends object>(context: Context<S | null>): S {
+  const store = useContext(context)
+  if (store === null) {
+    throw new Error("api-storecn: useStore must be called under StoreProvider")
+  }
+  return store
+}
+
 const StoreContext = createContext<object | null>(null)
 
 export interface StoreProviderProps<S extends object> {
@@ -20,22 +41,13 @@ export interface StoreProviderProps<S extends object> {
 
 // Fournit le store et son QueryClient aux composants enfants.
 export function StoreProvider<S extends object>({ store, children }: StoreProviderProps<S>) {
-  const queryClient = queryClientOf(store)
-  return createElement(
-    StoreContext.Provider,
-    { value: store },
-    createElement(QueryClientProvider, { client: queryClient }, children),
-  )
+  return provideStore(StoreContext, store, children)
 }
 
 // Le type du store est donné par l'appelant : useStore<typeof store>().
 export function useStore<S extends object>(): S {
-  const store = useContext(StoreContext)
-  if (store === null) {
-    throw new Error("api-storecn: useStore must be called under StoreProvider")
-  }
   // Le type n'est pas connu de React : c'est l'appelant qui le fixe.
-  return store as S
+  return useProvidedStore(StoreContext) as S
 }
 
 export interface StoreContext<S extends object> {
@@ -59,19 +71,11 @@ export function createStoreContext<S extends object>(defaultStore: S): StoreCont
     readonly store?: S
     readonly children?: ReactNode
   }) {
-    return createElement(
-      Context.Provider,
-      { value: store },
-      createElement(QueryClientProvider, { client: queryClientOf(store) }, children),
-    )
+    return provideStore(Context, store, children)
   }
 
   function useStore(): S {
-    const store = useContext(Context)
-    if (store === null) {
-      throw new Error("api-storecn: useStore must be called under StoreProvider")
-    }
-    return store
+    return useProvidedStore(Context)
   }
 
   return { StoreProvider, useStore }
