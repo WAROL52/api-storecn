@@ -29,4 +29,4 @@ Le résultat : un seul endroit où les types sont écrits, un cache partagé, et
 
 Si votre application appelle un ou deux endpoints, et qu'aucun écran ne partage de données avec un autre, un simple `fetch` suffit. Le paquet se justifie quand plusieurs écrans lisent les mêmes données, et qu'il faut les garder à jour ensemble.
 
-Pour les notions, voir le [glossaire](/glossaire). Pour commencer, voir le [guide](/guide/installer).
+Pour les notions, voir le [glossaire](/glossary). Pour commencer, voir le [guide](/guide/install).

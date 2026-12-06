@@ -6,8 +6,8 @@ Le fichier s'appelle `orpc.ts`. Il est fourni par le paquet optionnel `api-store
 
 ## Les deux fonctions
 
-- `convertOrpcContractToApiContract(contratOrpc)` : renvoie un contrat api-storecn, à partir d'un routeur de contrat oRPC.
-- `convertOrpcClientToApiClient(clientOrpc)` : renvoie un client api-storecn, à partir du client oRPC.
+- `convertOrpcContractToApiContract(orpcContract)` : renvoie un contrat api-storecn, à partir d'un routeur de contrat oRPC.
+- `convertOrpcClientToApiClient(orpcClient)` : renvoie un client api-storecn, à partir du client oRPC.
 
 À l'exécution, la première ne fait que vérifier la forme : chaque procédure doit être un contrat oRPC, sinon elle lève une erreur. Les types, eux, viennent directement de votre contrat oRPC.
 
@@ -15,7 +15,7 @@ Le fichier s'appelle `orpc.ts`. Il est fourni par le paquet optionnel `api-store
 
 L'exemple ci-dessous sert un routeur en mémoire, comme les tests du paquet. Dans une vraie application, votre client oRPC est celui que vous créez avec `@orpc/client` : l'adaptateur ne change pas.
 
-```ts [src/exemples/orpc-adaptateur.ts]
+```ts [src/examples/orpc-adapter.ts]
 import { oc } from "@orpc/contract"
 import { createRouterClient, implement } from "@orpc/server"
 import { z } from "zod"
@@ -24,31 +24,31 @@ import { convertOrpcClientToApiClient, convertOrpcContractToApiContract } from "
 
 const todoSchema = z.object({ id: z.number(), text: z.string(), done: z.boolean() })
 
-const contratOrpc = {
+const orpcContract = {
   todo: {
     getAll: oc.output(z.array(todoSchema)),
     create: oc.input(z.object({ text: z.string().min(1) })).output(todoSchema),
   },
 }
 
-// Contrat api-storecn, à partir du contrat oRPC.
-export const contrat = convertOrpcContractToApiContract(contratOrpc)
+// api-storecn contract, built from the oRPC contract.
+export const contract = convertOrpcContractToApiContract(orpcContract)
 
-const os = implement(contratOrpc)
-const routeur = os.router({
+const os = implement(orpcContract)
+const router = os.router({
   todo: {
     getAll: os.todo.getAll.handler(() => []),
     create: os.todo.create.handler(({ input }) => ({ id: 1, text: input.text, done: false })),
   },
 })
 
-// Client api-storecn, à partir du client oRPC.
-const client = createRouterClient(routeur)
-export const apiClient = createApiClient(contrat, () => convertOrpcClientToApiClient(client))
+// api-storecn client, built from the oRPC client.
+const client = createRouterClient(router)
+export const apiClient = createApiClient(contract, () => convertOrpcClientToApiClient(client))
 
-const apiStore = createApiStore(contrat)
-const todoModele = apiStore.defineModel("todo", ({ api }) => ({ ...api }))
-export const store = apiStore.createStore(apiClient, { todo: todoModele })
+const apiStore = createApiStore(contract)
+const todoModel = apiStore.defineModel("todo", ({ api }) => ({ ...api }))
+export const store = apiStore.createStore(apiClient, { todo: todoModel })
 ```
 
 ## La validation

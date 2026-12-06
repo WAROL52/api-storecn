@@ -48,7 +48,7 @@ if (!pages.some((page) => readFileSync(page, "utf8").includes("GLOSSARY.md"))) {
 
 // 3. Les exemples titrés se compilent, ensemble, dans un petit projet qui reproduit src/.
 rmSync(bac, { recursive: true, force: true })
-// La CLI shadcn pose le cœur à la racine du projet (voir site/guide/installer.md) : on reproduit
+// La CLI shadcn pose le cœur à la racine du projet (voir site/guide/install.md) : on reproduit
 // cette disposition, et les exemples titrés vivent sous src/, comme dans un vrai projet.
 mkdirSync(bac, { recursive: true })
 for (const nom of readdirSync(join(racine, "src"))) {
@@ -96,7 +96,8 @@ writeFileSync(
         target: "ES2022",
         module: "ESNext",
         moduleResolution: "Bundler",
-        lib: ["ES2022", "ESNext.Disposable"],
+        // DOM : les exemples React sont du code navigateur (types des événements des champs).
+        lib: ["ES2022", "ESNext.Disposable", "DOM"],
         strict: true,
         noUncheckedIndexedAccess: true,
         noImplicitOverride: true,
