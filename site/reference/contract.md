@@ -63,4 +63,6 @@ export type CartClient = ApiClient<typeof cartContract>
 - Une procédure ne dit pas si elle lit ou écrit. Le choix se fait à l'appel : `call` ou `fetch` pour lire, `mutate` pour écrire. Voir le [store](/reference/store).
 - Nommez les procédures par un verbe anglais, comme `getAll` ou `create`. Voir [les bonnes méthodes](/guide/best-practices).
 
+Les erreurs déclarées se décrivent dans [la page Erreurs](/reference/errors).
+
 Suite : [le client](/reference/client).

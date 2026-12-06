@@ -1,7 +1,7 @@
 import { defineConfig } from "vitepress"
 
 // base : la doc est publiée sur GitHub Pages, sous le nom du dépôt.
-// `npm run documentation` vérifie que cette valeur reste égale à « /api-storecn/ ».
+// `pnpm run docs:check` vérifie que cette valeur reste égale à « /api-storecn/ ».
 export default defineConfig({
   base: "/api-storecn/",
   lang: "fr-FR",
@@ -46,6 +46,7 @@ export default defineConfig({
           text: "Référence",
           items: [
             { text: "Contrat", link: "/reference/contract" },
+            { text: "Erreurs", link: "/reference/errors" },
             { text: "Client", link: "/reference/client" },
             { text: "Store", link: "/reference/store" },
             { text: "Modèle", link: "/reference/model" },

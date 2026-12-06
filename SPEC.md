@@ -333,3 +333,24 @@ Ce paragraphe remplace les points de §19 (1, 5), §21 (kinds) et les mentions d
 **Application HIVELAB :** `getAllDone` est un endpoint personnalisé (`createEndpoint("getAllDone", fn)`), à la demande de l'auteur, et non une vue dérivée. Conséquence : `getAllDone.getCached()` ne suit pas l'optimiste de `toggle`. La vue dérivée reste disponible si on veut ce comportement. **Révisé par §17 A :** `getAllDone` est une vue dérivée ; HIVELAB est à aligner à l'étape 7 (hors de ce dépôt).
 
 **Vérifié :** tests de la librairie verts, `tsc` propre, `biome` propre. Côté HIVELAB, les tests du modèle et de la démo passent (13/13).
+
+
+## 25. Erreurs
+
+Une procédure déclare ses erreurs avec `.errors({ CODE: { data } })`, comme dans oRPC. Le type de chaque appel porte ces erreurs.
+
+```ts
+const create = apiProcedure<{ text: string }, Todo>().errors({
+  RATE_LIMITED: { data: apiErrorData<{ retryAfter: number }>() },
+  UNAUTHORIZED: {},
+})
+```
+
+- `apiErrorData<T>()` ne donne que le type. Il n'y a pas de validation à l'exécution. Un schéma (zod, Standard Schema) le remplacera plus tard, sans changer l'appel.
+- Les codes déclarés existent à l'exécution (`~errors`). Une `ApiError` levée par le client avec un de ces codes arrive marquée `defined`. Un autre code, ou une erreur ordinaire, est une erreur inconnue.
+- `ApiError` porte `code`, `message`, `data`, `defined` et `cause`, comme `ORPCError`. Pas de `status` : c'est l'affaire de l'adaptateur HTTP.
+- `safe(appel)` ne lève jamais. Il renvoie `[error, data, isDefined]` ou `{ error, data, isDefined }`.
+- `isDefinedError(error)` est vrai pour une erreur déclarée, et en affine le type.
+- Adaptateur oRPC : les codes viennent de `errorMap`, et `ORPCError` devient `ApiError` à la sortie du client. Les données des erreurs oRPC ne sont pas typées tant que les schémas ne sont pas branchés.
+- Mock : lever `new ApiError(code, { data })`. Le compilateur ne vérifie pas que le code est déclaré.
+- Dans `mutationOptions`, `onError` reçoit `ApiErrorOf<E>` : erreur déclarée ou erreur inconnue.
