@@ -38,7 +38,10 @@ export default defineConfig({
         },
         {
           text: "Bonnes méthodes",
-          items: [{ text: "Bonnes méthodes", link: "/guide/best-practices" }],
+          items: [
+            { text: "Modèles : définir et assembler", link: "/guide/models" },
+            { text: "Bonnes méthodes", link: "/guide/best-practices" },
+          ],
         },
       ],
       "/reference/": [
