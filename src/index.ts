@@ -5,6 +5,12 @@ export type {
   ApiGroupClient,
   ApiProcedure,
   ApiProcedureBuilder,
+  InferInput,
+  InferOutput,
+  StandardResult,
+  StandardSchemaProps,
+  StandardSchemaV1,
+  StandardTypes,
 } from "./contract.ts"
 export {
   apiProcedure,

@@ -4,17 +4,21 @@ Une procédure déclare ses erreurs. Le client les reçoit typées : vous savez 
 
 ## Déclarer les erreurs
 
-`.errors` se chaîne après `apiProcedure`, comme dans oRPC. Chaque clé est un code ; sa valeur `data` décrit les données de l'erreur, ou est vide.
+`.errors` se chaîne après `apiProcedure`, comme dans oRPC. Chaque clé est un code ; sa valeur `data` est un schéma [Standard Schema](/reference/standard-schema) qui décrit les données de l'erreur, ou est vide.
 
 ```ts [src/examples/errors-reference.ts]
-import { type ApiClient, apiErrorData, apiProcedure, createApiContract, safe } from "../../index.ts"
+import { z } from "zod"
+import { type ApiClient, apiProcedure, createApiContract, safe } from "../../index.ts"
 
 export const todoContract = createApiContract({
   todo: {
-    create: apiProcedure<{ text: string }, { id: number }>().errors({
-      RATE_LIMITED: { data: apiErrorData<{ retryAfter: number }>() },
-      UNAUTHORIZED: {},
-    }),
+    create: apiProcedure()
+      .input(z.object({ text: z.string() }))
+      .output(z.object({ id: z.number() }))
+      .errors({
+        RATE_LIMITED: { data: z.object({ retryAfter: z.number() }) },
+        UNAUTHORIZED: {},
+      }),
   },
 })
 
@@ -31,8 +35,10 @@ export async function retryDelay(client: TodoClient): Promise<number | null> {
 ```
 
 ::: warning Types seulement
-`apiErrorData<T>()` ne donne que le type des données. Rien ne les valide à l'exécution. Ne mettez pas d'information sensible dans `data` : elle peut être exposée.
+Le schéma de `data` sert au type de `error.data`. Rien ne le valide à l'exécution. Ne mettez pas d'information sensible dans `data` : elle peut être exposée.
 :::
+
+Sans schéma, `data: apiErrorData<{ retryAfter: number }>()` donne le même type. Le schéma est la syntaxe à privilégier.
 
 ## `safe` : ne jamais lever
 
@@ -79,7 +85,7 @@ Le compilateur ne vérifie pas que le code est déclaré. Un test du mock doit l
 
 ## Avec oRPC
 
-`convertOrpcContractToApiContract` lit les codes de `errorMap`. `convertOrpcClientToApiClient` transforme chaque `ORPCError` en `ApiError`, avec le même code, les mêmes données, la même cause et le même `defined`. Les données des erreurs oRPC ne sont pas typées tant que les schémas ne sont pas branchés.
+`convertOrpcContractToApiContract` lit les codes de `errorMap`. `convertOrpcClientToApiClient` transforme chaque `ORPCError` en `ApiError`, avec le même code, les mêmes données, la même cause et le même `defined`. Les données des erreurs oRPC ne sont pas typées : les schémas de `errorMap` ne sont pas recopiés dans le contrat.
 
 Voir [l'adaptateur oRPC](/reference/orpc-adapter) et [l'ADR 0003](https://github.com/WAROL52/api-storecn/blob/develop/docs/adr/0003-erreurs-au-format-orpc.md).
 
