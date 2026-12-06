@@ -245,4 +245,5 @@ Raison : la vue n'a pas de clé de cache propre à écrire, elle lit celle du pa
 - Le guide [Ajouter un plugin TanStack Query](/guide/plugins), avec la persistance du cache.
 - Le parcours [React](/guide/react) ou [Vanilla](/guide/vanilla).
 - La [référence du modèle](/reference/model), où sont décrites toutes les méthodes d'un endpoint.
+- Le guide [Rendu côté serveur (SSR)](/guide/ssr), pour préparer le cache sur le serveur.
 - Le [glossaire](/glossary) pour le vocabulaire du projet.
