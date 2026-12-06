@@ -21,7 +21,7 @@ Pour les hooks React, ajoutez `api-storecn-react` ; pour partir d'un contrat oRP
 
 Les fichiers du cœur (`contract.ts`, `endpoint.ts`, `state.ts`, `store.ts`, `index.ts`, `signals.ts`) arrivent **à la racine du projet**, à côté de `package.json`, même si le projet a un dossier `src/`. Vos propres fichiers vont dans `src/api/` ; depuis là, on importe le cœur avec `../../index.ts`.
 
-Le test d'installation du dépôt (`npm run test:installation`) installe depuis un fichier local, pas depuis la forme `owner/repo/item` : si cette forme échoue, signalez-le à l'utilisateur au lieu de deviner une autre commande.
+Le test d'installation du dépôt (`npm run test:install`) installe depuis un fichier local, pas depuis la forme `owner/repo/item` : si cette forme échoue, signalez-le à l'utilisateur au lieu de deviner une autre commande.
 
 Vérifiez : `npx tsc --noEmit` ne doit rien signaler. Les imports se terminent par `.ts`, donc le `tsconfig.json` doit accepter `allowImportingTsExtensions`.
 
