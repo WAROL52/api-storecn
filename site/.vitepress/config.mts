@@ -40,6 +40,7 @@ export default defineConfig({
           text: "Bonnes méthodes",
           items: [
             { text: "Modèles : définir et assembler", link: "/guide/models" },
+            { text: "Ajouter un plugin TanStack Query", link: "/guide/plugins" },
             { text: "Bonnes méthodes", link: "/guide/best-practices" },
           ],
         },
