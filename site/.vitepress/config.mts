@@ -34,6 +34,7 @@ export default defineConfig({
           items: [
             { text: "React", link: "/guide/react" },
             { text: "Vanilla (TypeScript pur)", link: "/guide/vanilla" },
+            { text: "Rendu côté serveur (SSR)", link: "/guide/ssr" },
           ],
         },
         {

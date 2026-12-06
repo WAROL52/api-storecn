@@ -59,7 +59,7 @@ const { error: err, isDefined: declared } = await safe(client.todo.create({ text
 `isDefinedError(error)` est vrai pour une erreur déclarée. Il affine le type de `error`, et le code permet ensuite de lire les données.
 
 ```ts
-import { isDefinedError } from "api-storecn"
+import { isDefinedError } from "../../index.ts"
 
 if (isDefinedError(error) && error.code === "RATE_LIMITED") {
   console.log(error.data.retryAfter)
