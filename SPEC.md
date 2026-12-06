@@ -352,10 +352,10 @@ const create = apiProcedure<{ text: string }, Todo>().errors({
 ```
 
 - `apiErrorData<T>()` ne donne que le type. Il n'y a pas de validation à l'exécution. Un schéma (zod, Standard Schema) le remplacera plus tard, sans changer l'appel.
-- Les codes déclarés existent à l'exécution (`~errors`). Une `ApiError` levée par le client avec un de ces codes arrive marquée `defined`. Un autre code, ou une erreur ordinaire, est une erreur inconnue.
-- `ApiError` porte `code`, `message`, `data`, `defined` et `cause`, comme `ORPCError`. Pas de `status` : c'est l'affaire de l'adaptateur HTTP.
+- Les codes déclarés existent à l'exécution (`~errors`). Une `ApiError` levée avec un de ces codes est marquée `defined` par le module d'erreurs, au seam du Store. On ne peut pas forger `defined` depuis l'extérieur. Un autre code, ou une erreur ordinaire, est une erreur inconnue.
+- `ApiError` porte `code`, `message`, `data`, `defined` et `cause`, comme `ORPCError`. `defined` est en lecture seule : seul le module d'erreurs le pose. Pas de `status` : c'est l'affaire de l'adaptateur HTTP.
 - `safe(appel)` ne lève jamais. Il renvoie `[error, data, isDefined]` ou `{ error, data, isDefined }`.
 - `isDefinedError(error)` est vrai pour une erreur déclarée, et en affine le type.
-- Adaptateur oRPC : les codes viennent de `errorMap`, et `ORPCError` devient `ApiError` à la sortie du client. Les données des erreurs oRPC ne sont pas typées tant que les schémas ne sont pas branchés.
+- Adaptateur oRPC : les codes viennent de `errorMap`, et `ORPCError` devient `ApiError` (code, message, data, cause) à la sortie du client ; le marquage `defined` est décidé par le contrat, pas copié depuis oRPC. Les données des erreurs oRPC ne sont pas typées tant que les schémas ne sont pas branchés.
 - Mock : lever `new ApiError(code, { data })`. Le compilateur ne vérifie pas que le code est déclaré.
 - Dans `mutationOptions`, `onError` reçoit `ApiErrorOf<E>` : erreur déclarée ou erreur inconnue.

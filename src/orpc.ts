@@ -82,7 +82,6 @@ function wrapNode(node: unknown): unknown {
 interface OrpcErrorLike extends Error {
   readonly code: string
   readonly data: unknown
-  readonly defined: boolean
 }
 
 function isOrpcError(error: unknown): error is OrpcErrorLike {
@@ -99,7 +98,6 @@ function toApiError(error: unknown): unknown {
     message: error.message,
     data: error.data,
     cause: error.cause,
-    defined: error.defined,
   })
 }
 
