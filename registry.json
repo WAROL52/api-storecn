@@ -59,7 +59,7 @@
     {
       "name": "api-storecn-react",
       "type": "registry:file",
-      "description": "Hooks React : StoreProvider, useStore, useSignalValue.",
+      "description": "Hooks React : createStoreContext (StoreProvider et useStore typés), useSignalValue.",
       "dependencies": ["@tanstack/react-query", "react"],
       "registryDependencies": ["WAROL52/api-storecn/api-storecn"],
       "files": [

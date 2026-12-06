@@ -19,23 +19,31 @@ Le store se déclare comme dans le [premier store](/guide/first-store) : un cont
 
 Le store est créé **une seule fois**, en dehors des composants. C'est lui qui possède le cache : le recréer dans un composant vide le cache à chaque rendu.
 
-## 3. Fournir le store : `StoreProvider`
+## 3. Créer le provider et le hook : `createStoreContext`
 
-`StoreProvider` place le store et son cache sous un arbre de composants. Tout composant enfant peut ensuite lire le store.
+`createStoreContext(store)` renvoie un `StoreProvider` et un `useStore`, liés au type du store. Vous ne tapez plus de générique : `useStore()` renvoie le store, typé.
 
-```tsx [src/app/app.tsx]
-import { StoreProvider } from "../../react.ts"
+```ts [src/app/store-context.ts]
+import { createStoreContext } from "../../react.ts"
 import { createClient } from "../api/client.ts"
 import { createTodoStore } from "../api/store.ts"
+
+// Created once. The store type is inferred: no generic to write.
+export const { StoreProvider, useStore } = createStoreContext(createTodoStore(createClient()))
+```
+
+Ce module est le seul endroit où le store est créé pour l'application. Le store est créé **une seule fois**, en dehors des composants : c'est lui qui possède le cache. Le recréer dans un composant vide le cache à chaque rendu.
+
+`StoreProvider` place le store et son cache sous un arbre de composants. Sans prop `store`, il fournit le store passé à `createStoreContext`.
+
+```tsx [src/app/app.tsx]
+import { StoreProvider } from "./store-context.ts"
 import { AddTodo } from "./add-todo.tsx"
 import { TodoList } from "./todo-list.tsx"
 
-// Created once, outside the component tree: the store owns the cache.
-const store = createTodoStore(createClient())
-
 export function App() {
   return (
-    <StoreProvider store={store}>
+    <StoreProvider>
       <TodoList />
       <AddTodo />
     </StoreProvider>
@@ -43,17 +51,19 @@ export function App() {
 }
 ```
 
+Une prop `store` remplace le store par défaut. Elle sert aux tests (voir [section 6](#6-tester-avec-un-mock)) ; ne l'utilisez pas dans l'application.
+
 ## 4. Lire une valeur
 
-`useStore<TodoStore>()` renvoie le store fourni par `StoreProvider`. `queryOptions()` donne les options de `useQuery`, avec la clé de cache du store. `useSignalValue` lit un état local et relance le rendu quand il change.
+`useStore()` renvoie le store fourni par `StoreProvider`, avec son type. `queryOptions()` donne les options de `useQuery`, avec la clé de cache du store. `useSignalValue` lit un état local et relance le rendu quand il change.
 
 ```tsx [src/app/todo-list.tsx]
 import { useQuery } from "@tanstack/react-query"
-import { useSignalValue, useStore } from "../../react.ts"
-import type { TodoStore } from "../api/store.ts"
+import { useSignalValue } from "../../react.ts"
+import { useStore } from "./store-context.ts"
 
 export function TodoList() {
-  const store = useStore<TodoStore>()
+  const store = useStore()
   // Same cache key as store.todo.getAll: no extra request when it is already loaded.
   const { data: todos, isPending } = useQuery(store.todo.getAll.queryOptions())
   // A derived view: it reads the cache of getAll and applies select.
@@ -85,11 +95,10 @@ export function TodoList() {
 ```tsx [src/app/add-todo.tsx]
 import { useMutation } from "@tanstack/react-query"
 import { useState } from "react"
-import { useStore } from "../../react.ts"
-import type { TodoStore } from "../api/store.ts"
+import { useStore } from "./store-context.ts"
 
 export function AddTodo() {
-  const store = useStore<TodoStore>()
+  const store = useStore()
   const [text, setText] = useState("")
   const create = useMutation(store.todo.create.mutationOptions({ onSuccess: () => setText("") }))
 
@@ -110,16 +119,16 @@ export function AddTodo() {
 
 ## 6. Tester avec un mock
 
-Le composant se teste avec le mock du [premier mock](/guide/first-mock). On remplit le cache avec `setData`, puis on rend le composant sur le serveur pour vérifier le HTML produit. C'est ce que fait le paquet pour ses propres tests React.
+Le composant se teste avec le mock du [premier mock](/guide/first-mock). La prop `store` du `StoreProvider` remplace le store de l'application par le mock. On remplit le cache avec `setData`, puis on rend le composant sur le serveur pour vérifier le HTML produit. C'est ce que fait le paquet pour ses propres tests React.
 
 ```tsx [src/app/todo-list.test.tsx]
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { createElement } from "react"
 import { renderToString } from "react-dom/server"
-import { StoreProvider } from "../../react.ts"
 import { createMock } from "../api/mock.ts"
 import { createTodoStore } from "../api/store.ts"
+import { StoreProvider } from "./store-context.ts"
 import { TodoList } from "./todo-list.tsx"
 
 test("the list shows the cached todos", () => {
@@ -139,6 +148,7 @@ test("the list shows the cached todos", () => {
 ## Pièges fréquents
 
 - "useStore must be called under StoreProvider" : le composant est rendu hors de `StoreProvider`. Placez le provider plus haut dans l'arbre.
+- `useStore<TodoStore>()` : ce générique n'est plus nécessaire avec `createStoreContext`. Si vous l'écrivez encore, le type vient de vous, pas du store.
 - Un store créé dans un composant : chaque rendu crée un cache neuf, et les données se rechargent sans cesse. Créez-le hors du composant.
 - `call()` dans un composant : un composant lit avec `useQuery` et `queryOptions()`. `call()` est pour le code hors React.
 

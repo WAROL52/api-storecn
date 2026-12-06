@@ -26,7 +26,7 @@ Le cœur ajoute ces fichiers :
 Deux paquets optionnels s'ajoutent au même endroit :
 
 - `api-storecn-orpc` : `orpc.ts`, pour partir d'un contrat oRPC.
-- `api-storecn-react` : `react.ts`, pour `StoreProvider` et les hooks.
+- `api-storecn-react` : `react.ts`, pour `createStoreContext`, `StoreProvider` et les hooks.
 
 ## La commande
 
