@@ -107,11 +107,12 @@ async function lancer(commande, args, cwd) {
       timeout: 300_000,
       maxBuffer: 32 * 1024 * 1024,
     })
-    return { code: 0, sortie: stdout + stderr }
+    return { code: 0, sortie: stdout + stderr, stdout }
   } catch (erreur) {
     return {
       code: typeof erreur.code === "number" ? erreur.code : 1,
       sortie: `${erreur.stdout ?? ""}${erreur.stderr ?? ""}${erreur.message}`,
+      stdout: erreur.stdout ?? "",
     }
   }
 }
@@ -385,8 +386,15 @@ try {
 
   console.log(`2. CLI (${shadcn})`)
   const cli = await lancer("npx", ["--yes", shadcn, "--version"], dossier)
-  const versionsCli = [...cli.sortie.matchAll(/\d+\.\d+\.\d+/g)].map((m) => m[0])
-  const versionResolue = versionsCli.at(-1) ?? null
+  // stdout seul, première ligne : stderr accumule les notices npm (versions
+  // d'autres paquets, surtout à cache frais ou en CI) — le dernier semver du
+  // flux fusionné n'est pas celui du CLI. La version du CLI est en stdout.
+  const premiereLigne =
+    (cli.stdout ?? "")
+      .split(/\r?\n/)
+      .map((ligne) => ligne.trim())
+      .find((ligne) => ligne !== "") ?? ""
+  const versionResolue = /\d+\.\d+\.\d+/.exec(premiereLigne)?.[0] ?? null
   verifier(
     cli.code === 0 && versionResolue !== null,
     `shadcn CLI ${shadcn} resolves to a version (${versionResolue ?? "unresolved"})`,
