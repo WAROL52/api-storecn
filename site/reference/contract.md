@@ -13,8 +13,27 @@ apiProcedure<undefined, Todo[]>()   // list the todos, no input
 apiProcedure<{ id: number }, Todo>() // read one todo by its id
 ```
 
-::: warning Types seulement
-`apiProcedure` ne garde ni l'entrée ni la sortie à l'exécution. Elle ne valide rien. La validation reste celle de votre serveur.
+### `.input`, `.output`, `.errors` : avec des schémas
+
+La même syntaxe qu'oRPC. Un schéma [Standard Schema](/reference/standard-schema) (Zod, Valibot, ArkType…) remplace les paramètres de type :
+
+```ts
+import { z } from "zod"
+
+apiProcedure()
+  .input(z.object({ text: z.string() }))
+  .output(z.object({ id: z.number(), text: z.string() }))
+  .errors({ NOT_FOUND: {} })
+```
+
+- `.input(schema)` : l'entrée. L'argument de l'appel doit correspondre.
+- `.output(schema)` : la sortie.
+- `.errors({ CODE: { data } })` : les erreurs déclarées. Voir [Erreurs](/reference/errors).
+
+Chaque méthode renvoie une nouvelle procédure. Les paramètres de type et les schémas peuvent se mélanger ; un schéma prime sur le paramètre correspondant.
+
+::: warning Les schémas servent aux types, pas encore à valider
+`apiProcedure` garde les schémas à l'exécution, mais ne les appelle pas. Elle ne valide rien : une donnée non conforme passe. La validation reste celle de votre serveur. Détails dans [Standard Schema](/reference/standard-schema).
 :::
 
 ### `createApiContract(object)`
