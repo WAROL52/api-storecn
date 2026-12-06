@@ -1,6 +1,6 @@
 # Bonnes méthodes
 
-Chaque règle tient en une phrase, un exemple court, et une raison. Les exemples titrés sont compilés par `pnpm run docs:check`. Les exemples sans titre sont des contre-exemples ou des fragments.
+Chaque règle tient en une phrase, un exemple court, et une raison. Les exemples titrés sont compilés par `pnpm run docs:check`, et leurs tests (`*.test.ts`) sont exécutés par le même script. Les exemples sans titre sont des contre-exemples ou des fragments, non vérifiés.
 
 ## 1. Séparer les rôles des fichiers
 

@@ -121,33 +121,56 @@ Avec `throttleTime: 0`, l'écriture part tout de suite ; attendez une courte pau
 
 ## Assembler au démarrage
 
-Un seul fichier démarre la persistance. L'application l'appelle avant le premier rendu.
+Le fichier suivant rassemble les pièces : le contrat, le store, le QueryClient, le persister et le démarrage. Il est compilé par `pnpm run docs:check`.
 
-```ts
+```ts [src/plugins/persistence.ts]
 import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister"
 import { QueryClient } from "@tanstack/query-core"
 import { persistQueryClient } from "@tanstack/react-query-persist-client"
-import { type ApiClient } from "../../index.ts"
-import { apiStore, todoModel } from "./store.ts"
-import { contract } from "./contract.ts"
+import { apiProcedure, type ApiClient, createApiContract, createApiStore } from "../../index.ts"
+
+export interface Todo {
+  id: number
+  text: string
+  done: boolean
+}
+
+export const contract = createApiContract({
+  todo: {
+    getAll: apiProcedure<undefined, Todo[]>(),
+    create: apiProcedure<{ text: string }, Todo>(),
+  },
+})
+
+const apiStore = createApiStore(contract)
+
+export const todoModel = apiStore.defineModel("todo", ({ api }) => ({ ...api }))
 
 const DAY = 24 * 60 * 60 * 1000
 
-export const queryClient = new QueryClient({
-  defaultOptions: { queries: { gcTime: DAY } },
-})
+// Le QueryClient du store : gcTime au moins égal à maxAge, sinon le cache restauré expire.
+export function createQueryClient(): QueryClient {
+  return new QueryClient({ defaultOptions: { queries: { gcTime: DAY } } })
+}
 
-export const persister = createAsyncStoragePersister({
-  storage: typeof window === "undefined" ? undefined : window.localStorage,
-  throttleTime: 1000,
-})
-
-export function createPersistedStore(client: ApiClient<typeof contract>) {
+// Le store utilise le QueryClient donné : le plugin doit recevoir ce même client.
+export function createPersistedStore(client: ApiClient<typeof contract>, queryClient: QueryClient) {
   return apiStore.createStore(client, { todo: todoModel }, { queryClient })
 }
 
-// À appeler avant createRoot(...).render(...). Renvoie la fonction d'arrêt.
-export async function startPersistence(): Promise<() => void> {
+// storage : window.localStorage dans le navigateur, undefined pour le rendu côté serveur.
+export function createPersister(
+  storage: Parameters<typeof createAsyncStoragePersister>[0]["storage"],
+  throttleTime = 1000,
+) {
+  return createAsyncStoragePersister({ storage, throttleTime })
+}
+
+// À appeler avant le premier rendu. Renvoie la fonction qui arrête la sauvegarde.
+export async function startPersistence(
+  queryClient: QueryClient,
+  persister: ReturnType<typeof createPersister>,
+): Promise<() => void> {
   const [stopPersisting, restored] = persistQueryClient({
     queryClient,
     persister,
@@ -160,6 +183,129 @@ export async function startPersistence(): Promise<() => void> {
   await restored
   return stopPersisting
 }
+```
+
+## Vérifié par des tests
+
+Les tests suivants exécutent les règles de cette page avec un stockage en mémoire. Chaque affirmation (restauration, appel sans réseau, `buster`, filtre des requêtes) correspond à un test.
+
+```ts [src/plugins/persistence.test.ts]
+import assert from "node:assert/strict"
+import { test } from "node:test"
+import { persistQueryClientRestore } from "@tanstack/react-query-persist-client"
+import { createApiClient, queryClientOf } from "../../index.ts"
+import {
+  contract,
+  createPersistedStore,
+  createPersister,
+  createQueryClient,
+  startPersistence,
+} from "./persistence.ts"
+
+const KEY = "REACT_QUERY_OFFLINE_CACHE"
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+// Un client qui compte les appels réseau de getAll.
+function countingClient() {
+  const calls = { network: 0 }
+  const client = createApiClient(contract, () => ({
+    todo: {
+      getAll: async () => {
+        calls.network += 1
+        return [{ id: 1, text: "Read", done: false }]
+      },
+      create: async ({ text }) => ({ id: 2, text, done: false }),
+    },
+  }))
+  return { client, calls }
+}
+
+// Un stockage en mémoire : rien ne touche le navigateur.
+function memoryStorage() {
+  const data = new Map<string, string>()
+  return {
+    data,
+    storage: {
+      getItem: (key: string) => data.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        data.set(key, value)
+      },
+      removeItem: (key: string) => {
+        data.delete(key)
+      },
+    },
+  }
+}
+
+test("le store utilise le QueryClient qu'on lui donne", () => {
+  const { client } = countingClient()
+  const queryClient = createQueryClient()
+  const store = createPersistedStore(client, queryClient)
+  assert.equal(queryClientOf(store), queryClient)
+  queryClient.clear()
+})
+
+test("après restauration, getCached et call rendent les données sans réseau", async () => {
+  const { storage } = memoryStorage()
+  const persister = createPersister(storage, 0)
+
+  const first = countingClient()
+  const qc1 = createQueryClient()
+  const stop1 = await startPersistence(qc1, persister)
+  await createPersistedStore(first.client, qc1).todo.getAll.fetch()
+  await pause(20)
+  stop1()
+  qc1.clear()
+
+  const second = countingClient()
+  const qc2 = createQueryClient()
+  const store2 = createPersistedStore(second.client, qc2)
+  const stop2 = await startPersistence(qc2, persister)
+  assert.deepEqual(store2.todo.getAll.getCached(), [{ id: 1, text: "Read", done: false }])
+  assert.deepEqual(await store2.todo.getAll.call(), [{ id: 1, text: "Read", done: false }])
+  assert.equal(second.calls.network, 0)
+
+  await store2.todo.getAll.fetch()
+  assert.equal(second.calls.network, 1)
+  stop2()
+  qc2.clear()
+})
+
+test("un autre buster supprime le cache sauvegardé", async () => {
+  const { data, storage } = memoryStorage()
+  const persister = createPersister(storage, 0)
+
+  const qc1 = createQueryClient()
+  const stop1 = await startPersistence(qc1, persister)
+  await createPersistedStore(countingClient().client, qc1).todo.getAll.fetch()
+  await pause(20)
+  stop1()
+  qc1.clear()
+  assert.ok(data.has(KEY))
+
+  // Le même persister, mais une restauration qui attend un autre buster.
+  const qc2 = createQueryClient()
+  await persistQueryClientRestore({ queryClient: qc2, persister, buster: "v2" })
+  assert.equal(createPersistedStore(countingClient().client, qc2).todo.getAll.getCached(), undefined)
+  assert.equal(data.has(KEY), false)
+  qc2.clear()
+})
+
+test("seules les requêtes todo en succès sont sauvegardées", async () => {
+  const { data, storage } = memoryStorage()
+  const persister = createPersister(storage, 0)
+  const qc = createQueryClient()
+  const stop = await startPersistence(qc, persister)
+  await createPersistedStore(countingClient().client, qc).todo.getAll.fetch()
+  qc.setQueryData(["other"], { secret: true })
+  await pause(20)
+  stop()
+  qc.clear()
+
+  const saved = data.get(KEY) ?? ""
+  assert.match(saved, /"todo"/)
+  assert.doesNotMatch(saved, /secret/)
+})
 ```
 
 ## Méthode pour un autre plugin
