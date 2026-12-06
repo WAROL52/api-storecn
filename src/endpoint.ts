@@ -17,7 +17,7 @@ export interface GroupState {
   inFlight: number
 }
 
-export interface GroupContext {
+interface GroupContext {
   readonly name: string
   readonly queryClient: QueryClient
   readonly state: GroupState
@@ -134,13 +134,6 @@ export interface CustomEndpoint<TInput, TOutput> extends CacheMaintenance<TInput
   call(...args: CallArgs<TInput>): Promise<TOutput>
   // Dernier résultat écrit par call pour cette entrée.
   getCached(...args: OptionalInput<TInput>): TOutput | undefined
-}
-
-// Marque une Promise d'appel avec ses erreurs déclarées : type seul, la valeur est la même.
-function withErrors<TOutput, TErrors extends ApiErrorMap>(
-  promise: Promise<TOutput>,
-): ApiCall<TOutput, TErrors> {
-  return promise as ApiCall<TOutput, TErrors>
 }
 
 // Lit l'entrée d'un appel `{ input }`. Le seul cast est justifié par CallArgs.
@@ -286,15 +279,17 @@ export function createEndpoint<
 
   const callQuery = (...args: CallArgs<TInput>): ApiCall<TOutput, TErrors> => {
     const input = callInput<TInput>(args)
-    return withErrors<TOutput, TErrors>(
-      client.ensureQueryData({ queryKey: keyOf(input), queryFn: queryFnFor(input) }),
-    )
+    return client.ensureQueryData({
+      queryKey: keyOf(input),
+      queryFn: queryFnFor(input),
+    }) as ApiCall<TOutput, TErrors>
   }
 
   const callMutation = (...args: CallArgs<TInput>): ApiCall<TOutput, TErrors> =>
-    withErrors<TOutput, TErrors>(
-      client.getMutationCache().build(client, mutationOptions()).execute(callInput<TInput>(args)),
-    )
+    client
+      .getMutationCache()
+      .build(client, mutationOptions())
+      .execute(callInput<TInput>(args)) as ApiCall<TOutput, TErrors>
 
   const endpoint: ProcedureEndpoint<TInput, TOutput, TQueries, TErrors> = {
     ...maintenance<TInput, TOutput>(client, prefixOf, keyOf),
@@ -310,9 +305,11 @@ export function createEndpoint<
     mutate: callMutation,
     fetch: (...args) => {
       const input = callInput<TInput>(args)
-      return withErrors<TOutput, TErrors>(
-        client.fetchQuery({ queryKey: keyOf(input), queryFn: queryFnFor(input), staleTime: 0 }),
-      )
+      return client.fetchQuery({
+        queryKey: keyOf(input),
+        queryFn: queryFnFor(input),
+        staleTime: 0,
+      }) as ApiCall<TOutput, TErrors>
     },
     customize: (next) => createEndpoint(source, group, { ...config, ...next }),
   }

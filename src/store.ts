@@ -7,10 +7,17 @@ import {
   createDerivedEndpoint,
   createEndpoint,
   type DerivedEndpoint,
-  type GroupContext,
   type ProcedureEndpoint,
   type ReadableEndpoint,
 } from "./endpoint.ts"
+
+interface GroupContext {
+  readonly name: string
+  readonly queryClient: QueryClient
+  readonly state: { inFlight: number }
+  readonly procedures: readonly string[]
+}
+
 import { type ApiErrorMap, markDeclared } from "./errors.ts"
 import { createState, type State } from "./state.ts"
 

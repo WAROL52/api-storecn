@@ -34,12 +34,14 @@ export default defineConfig({
           items: [
             { text: "React", link: "/guide/react" },
             { text: "Vanilla (TypeScript pur)", link: "/guide/vanilla" },
+            { text: "Rendu côté serveur (SSR)", link: "/guide/ssr" },
           ],
         },
         {
           text: "Bonnes méthodes",
           items: [
             { text: "Modèles : définir et assembler", link: "/guide/models" },
+            { text: "Ajouter un plugin TanStack Query", link: "/guide/plugins" },
             { text: "Bonnes méthodes", link: "/guide/best-practices" },
           ],
         },

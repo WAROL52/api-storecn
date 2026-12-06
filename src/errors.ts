@@ -29,13 +29,12 @@ export interface ApiErrorOptions<TData> {
   readonly message?: string
   readonly data?: TData
   readonly cause?: unknown
-  readonly defined?: boolean
 }
 
 export class ApiError<TCode extends string = string, TData = unknown> extends Error {
   readonly code: TCode
   readonly data: TData
-  // Vrai si le code est déclaré pour la procédure qui l'a levé.
+  // Vrai si le code est déclaré pour la procédure qui l'a levé. Seul ce module le marque.
   readonly defined: boolean
 
   constructor(code: TCode, options: ApiErrorOptions<TData> = {}) {
@@ -43,7 +42,7 @@ export class ApiError<TCode extends string = string, TData = unknown> extends Er
     this.name = "ApiError"
     this.code = code
     this.data = options.data as TData
-    this.defined = options.defined ?? false
+    this.defined = false
   }
 }
 
@@ -67,15 +66,22 @@ export function isDefinedError<T>(error: T): error is Extract<T, ApiError<string
   return error instanceof ApiError && error.defined
 }
 
+function markDefined<TCode extends string, TData>(
+  error: ApiError<TCode, TData>,
+): ApiError<TCode, TData> {
+  const marked = new ApiError<TCode, TData>(error.code, {
+    message: error.message,
+    data: error.data as TData,
+    cause: error.cause,
+  })
+  ;(marked as { defined: boolean }).defined = true
+  return marked
+}
+
 // Marque une erreur comme déclarée si son code figure dans la liste de la procédure. Les autres restent telles quelles.
 export function toDefinedError(error: unknown, codes: readonly string[]): unknown {
   if (!(error instanceof ApiError) || error.defined || !codes.includes(error.code)) return error
-  return new ApiError(error.code, {
-    message: error.message,
-    data: error.data,
-    cause: error.cause,
-    defined: true,
-  })
+  return markDefined(error)
 }
 
 // Enveloppe un appel réseau : ses erreurs passent par toDefinedError.

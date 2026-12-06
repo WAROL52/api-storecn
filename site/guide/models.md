@@ -190,6 +190,133 @@ export const { StoreProvider, useStore } = createStoreContext(createAppStore(cli
 
 Le guide [React](/guide/react) montre l'usage complet dans un composant.
 
+## Vérifié par des tests
+
+Les exemples ci-dessus sont compilés, et les règles de cette page sont exécutées par les tests suivants. `pnpm run docs:check` lance les deux.
+
+```ts [src/models/models.test.ts]
+import assert from "node:assert/strict"
+import { test } from "node:test"
+import { createApiClient } from "../../index.ts"
+import { apiStore } from "./api-store.ts"
+import { userModel } from "./user.ts"
+import { createAppStore } from "./app-store.ts"
+import { contract, type Todo } from "./contract.ts"
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+// Un client dont getAll rend la liste donnée.
+function clientWith(todos: Todo[]) {
+  return createApiClient(contract, () => ({
+    todo: {
+      getAll: async () => structuredClone(todos),
+      create: async ({ text }) => ({ id: 2, text, done: false }),
+      toggle: async ({ id }) => ({ id, text: "", done: true }),
+    },
+    user: { me: async () => ({ id: 1, name: "Ada" }) },
+  }))
+}
+
+test("createAppStore expose une propriété par groupe", () => {
+  const store = createAppStore(clientWith([]))
+  assert.equal(typeof store.todo.openTodos.call, "function")
+  assert.equal(typeof store.user.me.call, "function")
+})
+
+test("la vue openTodos filtre le cache de getAll, sans appel de plus", async () => {
+  const store = createAppStore(
+    clientWith([
+      { id: 1, text: "a", done: false },
+      { id: 2, text: "b", done: true },
+    ]),
+  )
+  await store.todo.getAll.fetch()
+  assert.deepEqual(
+    store.todo.openTodos.getCached()?.map((todo) => todo.id),
+    [1],
+  )
+})
+
+test("une écriture optimiste affiche la ligne avec un id provisoire négatif", async () => {
+  let release: () => void = () => {}
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const client = createApiClient(contract, () => ({
+    todo: {
+      getAll: async () => [],
+      create: async ({ text }) => {
+        await gate
+        return { id: 5, text, done: false }
+      },
+      toggle: async ({ id }) => ({ id, text: "", done: true }),
+    },
+    user: { me: async () => ({ id: 1, name: "Ada" }) },
+  }))
+  const store = createAppStore(client)
+  store.todo.getAll.setData(undefined, [])
+
+  const pending = store.todo.create.mutate({ input: { text: "Buy bread" } })
+  await pause(10)
+  const shown = store.todo.getAll.getCached()
+  assert.equal(shown?.length, 1)
+  assert.equal(shown?.[0]?.text, "Buy bread")
+  assert.ok((shown?.[0]?.id ?? 0) < 0)
+
+  release()
+  await pending
+})
+
+test("deux stores d'un même modèle ne partagent pas leurs états", () => {
+  const first = createAppStore(clientWith([]))
+  const second = createAppStore(clientWith([]))
+  first.todo.filter.set("open")
+  assert.equal(first.todo.filter.value, "open")
+  assert.equal(second.todo.filter.value, "all")
+})
+
+test("defineModel refuse un groupe absent du contrat", () => {
+  assert.throws(
+    () => apiStore.defineModel("nope" as never, () => ({})),
+    /group "nope" does not exist in the contract/,
+  )
+})
+
+test("createStore refuse une clé qui ne correspond pas au groupe du modèle", () => {
+  assert.throws(
+    () => apiStore.createStore(clientWith([]), { todo: userModel } as never),
+    /key "todo" holds the model of group "user"/,
+  )
+})
+
+test("createStore refuse un endpoint personnalisé qui reprend une procédure", () => {
+  const clash = apiStore.defineModel("todo", ({ createEndpoint }) => ({
+    create: createEndpoint<undefined, number>("create", async () => 1),
+  }))
+  assert.throws(
+    () => apiStore.createStore(clientWith([]), { todo: clash }),
+    /"create" is already a procedure of group "todo"/,
+  )
+})
+
+test("createApiClient refuse un client incomplet", () => {
+  assert.throws(
+    () =>
+      createApiClient(contract, () => ({
+        todo: { getAll: async () => [] },
+        user: { me: async () => ({ id: 1, name: "Ada" }) },
+      }) as never),
+    /procedure "todo.create" is missing from the client/,
+  )
+})
+
+test("l'exemple usage.ts s'exécute", async () => {
+  const { open } = await import("./usage.ts")
+  assert.deepEqual(open, [])
+  await pause(0)
+})
+```
+
 ## Pour aller plus loin
 
 - [Référence du modèle](/reference/model) : toutes les méthodes d'un endpoint.

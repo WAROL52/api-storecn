@@ -28,6 +28,12 @@ Le but à terme : pouvoir prendre directement les erreurs d'oRPC, sans réécrir
 - Les erreurs oRPC ont des codes typés mais pas de données typées pour l'instant.
 - `defined` est calculé côté client à partir du contrat : une `ORPCError` levée par le serveur avec un code non déclaré dans le contrat reste inconnue.
 
+## Amendement (2026-12-06, candidat 3)
+
+- `defined` n'est plus forgeable depuis l'extérieur : le constructeur de `ApiError` ne l'accepte pas.
+- Le module `errors.ts` est le seul propriétaire du marquage. Le Store applique le marquage au seam de l'appel (`markDeclared`) à partir des codes du contrat.
+- L'adaptateur oRPC ne transmet que `code`, `message`, `data` et `cause` ; il ne copie plus `defined`. La décision « déclarée ou non » appartient au contrat, pas au transport.
+
 ## Alternatives
 
 - **Réexporter `ORPCError` depuis le cœur.** Rejeté : le cœur dépendrait d'oRPC, contre SPEC §2, et le mock devrait importer oRPC.

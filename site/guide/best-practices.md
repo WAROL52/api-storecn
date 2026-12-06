@@ -1,6 +1,6 @@
 # Bonnes méthodes
 
-Chaque règle tient en une phrase, un exemple court, et une raison. Les exemples titrés sont compilés par `pnpm run docs:check`. Les exemples sans titre sont des contre-exemples ou des fragments.
+Chaque règle tient en une phrase, un exemple court, et une raison. Les exemples titrés sont compilés par `pnpm run docs:check`, et leurs tests (`*.test.ts`) sont exécutés par le même script. Les exemples sans titre sont des contre-exemples ou des fragments, non vérifiés.
 
 ## 1. Séparer les rôles des fichiers
 
@@ -174,6 +174,8 @@ const store = createTodoStore(createClient())
 
 Raison : deux stores ne partagent rien, donc deux écrans qui devraient voir la même liste verraient deux listes.
 
+Exception : sur le serveur, créez un store par requête, pour que son cache ne serve qu'à elle. Voir le [rendu côté serveur](/guide/ssr).
+
 ## 10. Chaque test a son propre mock et son propre store
 
 Un cache partagé entre deux tests fait dépendre le résultat de l'ordre d'exécution.
@@ -242,6 +244,8 @@ Raison : la vue n'a pas de clé de cache propre à écrire, elle lit celle du pa
 ## Pour aller plus loin
 
 - Le guide [Modèles : définir et assembler](/guide/models), pour créer et assembler les modèles.
+- Le guide [Ajouter un plugin TanStack Query](/guide/plugins), avec la persistance du cache.
 - Le parcours [React](/guide/react) ou [Vanilla](/guide/vanilla).
 - La [référence du modèle](/reference/model), où sont décrites toutes les méthodes d'un endpoint.
+- Le guide [Rendu côté serveur (SSR)](/guide/ssr), pour préparer le cache sur le serveur.
 - Le [glossaire](/glossary) pour le vocabulaire du projet.

@@ -9,8 +9,10 @@ Ne travaillez jamais dans le checkout principal, ni dans le worktree d'un autre 
 
 - Le gestionnaire de paquets est **pnpm**. N'utilisez pas npm (pas de `package-lock.json`).
 - `pnpm install` : installer les dépendances (`--frozen-lockfile` en CI).
-- `pnpm run porte` : typecheck, biome, tests et couverture. À lancer avant tout commit.
-- `pnpm run documentation` : vérifie la base de la doc et compile les exemples titrés.
+- `pnpm run check` : typecheck, biome, tests et couverture à 100 % (hors `src/signals.ts`). À lancer avant tout commit.
+- `pnpm run docs:check` : vérifie la base de la doc et compile les exemples titrés du site et du skill `skills/api-storecn/SKILL.md` (deux bacs séparés), puis exécute leurs tests.
+- `pnpm run docs:build` : compile le site VitePress.
+- `pnpm run test:install` : rejoue l'installation shadcn des items dans un projet jetable (`scripts/check-install.mjs`, `@latest` par défaut, `--epingle` en gate).
 
 ## Règles du dépôt
 
