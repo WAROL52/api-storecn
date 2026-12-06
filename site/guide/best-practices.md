@@ -174,6 +174,8 @@ const store = createTodoStore(createClient())
 
 Raison : deux stores ne partagent rien, donc deux écrans qui devraient voir la même liste verraient deux listes.
 
+Exception : sur le serveur, créez un store par requête, pour que son cache ne serve qu'à elle. Voir le [rendu côté serveur](/guide/ssr).
+
 ## 10. Chaque test a son propre mock et son propre store
 
 Un cache partagé entre deux tests fait dépendre le résultat de l'ordre d'exécution.
