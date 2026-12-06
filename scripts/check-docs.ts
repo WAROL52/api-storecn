@@ -125,6 +125,16 @@ if (exemples > 0) {
   }
 }
 
+// 4. Les tests des exemples (*.test.ts) s'exécutent : une règle affirmée par la doc doit être vraie.
+const tests = fichiers(bac, (nom) => nom.endsWith(".test.ts"))
+if (tests.length > 0) {
+  try {
+    execFileSync(process.execPath, ["--test", ...tests], { stdio: "inherit", cwd: racine })
+  } catch {
+    erreurs.push("the example tests fail (see above)")
+  }
+}
+
 if (!existsSync(join(site, "index.md"))) erreurs.push("site/index.md is missing")
 
 if (erreurs.length > 0) {
@@ -132,6 +142,6 @@ if (erreurs.length > 0) {
   process.exitCode = 1
 } else {
   console.log(
-    `documentation: base ok ("${base}"), glossary linked, ${exemples} example(s) compiled, ${fragments} fragment(s) not compiled.`,
+    `documentation: base ok ("${base}"), glossary linked, ${exemples} example(s) compiled, ${tests.length} test file(s) run, ${fragments} fragment(s) not compiled.`,
   )
 }
