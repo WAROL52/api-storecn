@@ -23,7 +23,7 @@ Ces noms sont les seuls exportés. Pour un autre nom, lisez la référence avant
 Prérequis : Node.js 22.18 ou plus, un projet TypeScript. React et `@tanstack/react-query` ne servent que pour les hooks.
 
 ```bash
-npx shadcn@4.10.0 add WAROL52/api-storecn/api-storecn --yes
+npx shadcn@latest add WAROL52/api-storecn/api-storecn --yes
 ```
 
 Pour les hooks React, ajoutez `api-storecn-react` ; pour partir d'un contrat oRPC, `api-storecn-orpc`.

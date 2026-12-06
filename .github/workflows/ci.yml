@@ -3,6 +3,11 @@ name: CI
 on:
   pull_request:
     branches: [develop, main]
+  schedule:
+    # Smoke @latest hebdomadaire : une casse de la CLI la plus récente se voit
+    # ici, pas chez l'utilisateur. Le gate, lui, reste épinglé (job install).
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -20,3 +25,35 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm run check
+  install:
+    name: install
+    # Gate reproductible : CLI épinglée, source locale, les trois items.
+    # Pas en schedule : le job planifié est le smoke @latest ci-dessous.
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/check-install.mjs --epingle
+  install-latest:
+    name: install-latest
+    # Smoke @latest : planifié chaque semaine, et sur demande manuelle
+    # (workflow_dispatch, par exemple avant un tag).
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/check-install.mjs
