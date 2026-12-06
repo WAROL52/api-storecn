@@ -24,12 +24,13 @@
 | 1 | Dépôt GitHub, `main` et `develop`, protections | — | fait (protections sans checks requis) |
 | 1b | `PLAN.md`, `GLOSSARY.md`, squelette `docs/adr/` | 1 | fait, PR #1 |
 | 2 | Cœur : SPEC §18 étapes 1 à 6, §17 points 7, A, B. ADR 0001 et 0002 | 1b | fait, PR #2 |
-| 3 | Couverture 100 % et `npm run porte`. CI `ci.yml`. Checks requis dans le ruleset | 2 | fait, PR #5 |
+| 3 | Couverture 100 % et `pnpm run check`. CI `ci.yml`. Checks requis dans le ruleset | 2 | fait, PR #5 |
 | 4 | Registry : épingle `signalcn/signals` `v1.0.1`, test d'installation depuis un projet vide | 2 | fait, PR #3 |
 | 5 | Documentation : guide débutant et référence, VitePress, français | 2 | fait, PR #4 |
 | 6 | Skill `skills/api-storecn/SKILL.md`, déploiement Pages, tag `v1.0.0` | 4, 5 | en PR #7 |
 | 7 | Docs v2 : identifiants en anglais, guides React et Vanilla, bonnes méthodes | 5, 6 | Docs v2 : en PR #10 |
 | 8 | Messages d'erreur en anglais (src, scripts, doc) | 7 | Erreurs en anglais : en PR #11 |
+| 9 | Scripts en anglais (npm et `scripts/`) | 8 | Scripts en anglais : en PR #13 |
 
 ## Règles de coordination
 

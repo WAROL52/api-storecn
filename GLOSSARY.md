@@ -33,3 +33,11 @@ _À éviter_ : sélecteur, computed.
 **Mock**
 Un client en mémoire, construit avec `createApiClient` et typé par le même contrat que le client réel.
 _À éviter_ : faux, stub.
+
+**Erreur déclarée**
+Une erreur que la procédure déclare dans le contrat avec `.errors`. Le client la reçoit typée par son code et ses données.
+_À éviter_ : erreur définie, erreur typée.
+
+**Erreur inconnue**
+Toute erreur d'un appel qui n'est pas déclarée : un code absent du contrat, ou une erreur ordinaire.
+_À éviter_ : erreur non gérée, erreur générique.

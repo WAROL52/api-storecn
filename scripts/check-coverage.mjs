@@ -1,4 +1,4 @@
-// Porte de couverture : lance les tests avec la couverture de Node, échoue sous 100 %.
+// Contrôle de couverture (npm run coverage) : lance les tests avec la couverture de Node, échoue sous 100 %.
 // Lignes, branches et fonctions de src/*.ts hors tests. Une seule exclusion, documentée :
 // src/signals.ts, copie vendorée et identique au tag signalcn v1.0.1 (ADR 0001, ADR 0002).
 import { spawnSync } from "node:child_process"
@@ -17,7 +17,7 @@ const tests = readdirSync(join(racine, "src"))
   .filter((nom) => nom.endsWith(".test.ts"))
   .map((nom) => `src/${nom}`)
 
-const dossier = mkdtempSync(join(tmpdir(), "couverture-"))
+const dossier = mkdtempSync(join(tmpdir(), "coverage-"))
 const rapport = join(dossier, "lcov.info")
 
 try {
