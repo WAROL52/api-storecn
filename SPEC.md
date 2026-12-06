@@ -181,7 +181,10 @@ Le type d'un endpoint est le même que celui de `api.create` et de `customize`.
 ## 14. Usage React
 
 ```tsx
-<StoreProvider store={store}>{children}</StoreProvider>
+// store-context.ts : le store est créé une fois, le type est déduit
+export const { StoreProvider, useStore } = createStoreContext(createTodoStore(createClient()));
+
+<StoreProvider>{children}</StoreProvider>   // store par défaut ; <StoreProvider store={mock}> pour les tests
 
 const { todo } = useStore();
 const list = useQuery(todo.getAll.queryOptions());
@@ -278,6 +281,8 @@ Décisions prises à l'implémentation, à valider :
 **Écart avec le plan :** le test d'intégration tourne sur un routeur miroir dans ce dépôt, pas sur le contrat HIVELAB lui-même. Lancer le vrai contrat à l'exécution demande un chemin partagé ou un paquet installé dans HIVELAB.
 
 ## 22. React : StoreProvider et useStore (implémenté)
+
+**Lot 5 : `createStoreContext(store)` renvoie `{ StoreProvider, useStore }` typés par le store.** `useStore()` n'a plus de générique. `StoreProvider` garde une prop `store` optionnelle : sans elle, il fournit le store passé à la fabrique ; avec elle (mock dans les tests), il fournit celui-là. Chaque appel a son contexte. `StoreProvider` et `useStore` sans fabrique restent exportés.
 
 - `<StoreProvider store={store}>` enveloppe les enfants dans un `QueryClientProvider` lié au `QueryClient` du store (§17.1), et fournit le store par contexte.
 - `useStore<typeof store>()` lit le store. Le type vient de l'appelant : React ne connaît pas le type du store. Hors `StoreProvider`, l'appel lève une erreur.

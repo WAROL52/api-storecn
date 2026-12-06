@@ -43,22 +43,33 @@ export const sameCache = queryClientOf(store) === queryClient
 
 ## Dans React
 
-Le paquet optionnel `api-storecn-react` fournit trois éléments. Le [guide React](/guide/react) les met en place pas à pas.
+Le paquet optionnel `api-storecn-react` fournit `createStoreContext`, `useSignalValue` et, pour l'ancien usage, `StoreProvider` et `useStore`. Le [guide React](/guide/react) les met en place pas à pas.
 
-- `StoreProvider` : place le store et son cache sous un arbre de composants.
-- `useStore<Store>()` : renvoie le store. Hors de `StoreProvider`, il lève une erreur.
+- `createStoreContext(store)` : renvoie `{ StoreProvider, useStore }`, liés au type du store. `useStore()` renvoie le store avec son type, sans générique. Hors de `StoreProvider`, il lève une erreur.
+- `StoreProvider` : place le store et son cache sous un arbre de composants. Sans prop `store`, il fournit le store passé à `createStoreContext` ; une prop `store` le remplace (utile pour un mock dans les tests).
 - `useSignalValue(state)` : renvoie la valeur d'un état local, et met le composant à jour quand elle change.
+
+```ts
+import { createStoreContext } from "../../react.ts"
+import { createClient } from "../api/client.ts"
+import { createTodoStore } from "../api/store.ts"
+
+export const { StoreProvider, useStore } = createStoreContext(createTodoStore(createClient()))
+```
+
+Les versions `StoreProvider` et `useStore<Store>()` sans `createStoreContext` restent exportées, mais le générique doit alors être écrit à la main.
 
 ```tsx [src/examples/react-list.tsx]
 import { useQuery } from "@tanstack/react-query"
-import { StoreProvider, useSignalValue, useStore } from "../../react.ts"
+import { createStoreContext, useSignalValue } from "../../react.ts"
 import { createMock } from "../api/mock.ts"
-import { type TodoStore, createTodoStore } from "../api/store.ts"
+import { createTodoStore } from "../api/store.ts"
 
 const store = createTodoStore(createMock([{ id: 1, text: "Read", done: false }]))
+const { StoreProvider, useStore } = createStoreContext(store)
 
 function List() {
-  const s = useStore<TodoStore>()
+  const s = useStore()
   const { data } = useQuery(s.todo.getAll.queryOptions())
   const filter = useSignalValue(s.todo.filter)
 

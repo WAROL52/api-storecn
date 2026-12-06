@@ -77,7 +77,7 @@ export type TodoStore = ReturnType<typeof createTodoStore>
 
 Chaque store a son propre cache : deux stores ne partagent rien. La vue `openTodos` (`createEndpoint` avec `select`) filtre le résultat du parent sans appel réseau de plus.
 
-Créez le store **une fois**, hors des composants. Dans React, passez-le à `StoreProvider`.
+Créez le store **une fois**, hors des composants. Dans React, `createStoreContext(store)` renvoie `StoreProvider` et `useStore`, typés par le store : `useStore()` n'a pas de générique à écrire.
 
 ## 4. Écrire le client réel et le mock
 
@@ -163,7 +163,7 @@ Lancez `pnpm test`. Chaque test crée son propre store et son propre mock, et ne
 
 - "is missing from the client" : le client ou le mock ne fournit pas une procédure du contrat. Ajoutez-la.
 - Une valeur périmée après une écriture : utilisez `fetch()`, pas `call()`.
-- Un hook React qui lève une erreur : `useStore` must be called under `StoreProvider` (paquet `api-storecn-react`).
+- Un hook React qui lève une erreur : `useStore` must be called under `StoreProvider` (paquet `api-storecn-react`). Vérifiez que le composant est rendu sous le `StoreProvider` créé par `createStoreContext`.
 - Un test React en `.tsx` : `node --test` ne lit pas le JSX. Utilisez un lanceur qui le compile.
 
 Référence complète : https://warol52.github.io/api-storecn/ (guide pas à pas, guides React, Vanilla et bonnes méthodes, référence de l'API, glossaire).
