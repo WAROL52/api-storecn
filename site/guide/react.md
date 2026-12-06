@@ -7,8 +7,8 @@ Il faut React 19 et `@tanstack/react-query`.
 ## 1. Installer
 
 ```bash
-npx shadcn@4.10.0 add WAROL52/api-storecn/api-storecn --yes
-npx shadcn@4.10.0 add WAROL52/api-storecn/api-storecn-react --yes
+npx shadcn@latest add WAROL52/api-storecn/api-storecn --yes
+npx shadcn@latest add WAROL52/api-storecn/api-storecn-react --yes
 ```
 
 Le second item ajoute `react.ts` à la racine du projet, à côté de `index.ts`. Il déclare `@tanstack/react-query` et `react` comme dépendances. Vérifiez qu'ils figurent dans votre `package.json`.

@@ -6,7 +6,9 @@ Cette page prépare votre projet. Elle ne demande pas encore d'écrire de code m
 
 - **Node.js 22.18 ou plus.** Vérifiez avec `node --version`.
 - **Un projet TypeScript.** Vite, Next.js ou un projet vide conviennent.
-- **React 19 et `@tanstack/react-query`**, seulement si vous voulez les hooks React. Le cœur n'en a pas besoin.
+- **Un `tsconfig.json` qui accepte les fichiers installés** : les imports se terminent par `.ts`, donc `allowImportingTsExtensions: true` (avec `noEmit: true`) ; `lib` doit inclure `ESNext.Disposable` (`signals.ts` utilise `Symbol.dispose`) ; le projet de test du dépôt utilise `moduleResolution: "Bundler"`. Sans ces options, `tsc` échoue sur les fichiers du paquet.
+- **Un `components.json`** (celui qu'`shadcn init` a créé dans votre projet, ou celui versionné dans ce dépôt). La disposition supposée est celle du dépôt : les alias `~/…` pointent sur la racine du projet, et les fichiers du cœur se posent à côté de `package.json`. Si votre init a choisi une autre disposition (par exemple `@/…` vers `src/`), adaptez `components.json` avant la commande : les fichiers ne tomberaient pas à la racine, et les imports `../../index.ts` des exemples seraient faux.
+- **React `^19.2.8` et `@tanstack/react-query` `^5.106.1`**, seulement si vous voulez les hooks React. Le cœur n'en a pas besoin. Le registry borne React sur ce peer range, et épingle `@tanstack/react-query` à `5.106.1` — dans le peer range, et la même version exacte que le `query-core` du cœur, pour ne garder qu'une seule instance de `QueryClient`. Un projet React TypeScript apporte aussi `@types/react` (les templates Vite/Next le fournissent) : le registry ne le déclare pas, et `tsc` en a besoin pour compiler `react.ts`.
 
 ## Ce que l'installation fait
 
@@ -31,7 +33,7 @@ Deux paquets optionnels s'ajoutent au même endroit :
 ## La commande
 
 ```bash
-npx shadcn@4.10.0 add WAROL52/api-storecn/api-storecn --yes
+npx shadcn@latest add WAROL52/api-storecn/api-storecn --yes
 ```
 
 ::: warning Commande prévue pour la version 1.0.0
@@ -41,7 +43,7 @@ Cette commande suit le registry publié dans ce dépôt. Elle sera vérifiée au
 Pour les hooks React, ajoutez l'item suivant :
 
 ```bash
-npx shadcn@4.10.0 add WAROL52/api-storecn/api-storecn-react --yes
+npx shadcn@latest add WAROL52/api-storecn/api-storecn-react --yes
 ```
 
 ## Où sont les fichiers
@@ -56,6 +58,8 @@ Les exemples de ce guide mettent vos propres fichiers dans `src/api/`. Depuis ce
 npx tsc --noEmit
 ```
 
-Si la commande ne dit rien, l'installation est propre. Si elle signale une erreur sur un fichier du paquet, vérifiez que votre `tsconfig.json` accepte les imports qui finissent par `.ts` (option `allowImportingTsExtensions`).
+Si la commande ne dit rien, l'installation est propre. Si elle signale une erreur sur un fichier du paquet, revérifiez les options ci-dessus (`allowImportingTsExtensions`, `ESNext.Disposable`, disposition de `components.json`).
+
+Côté dépôt, `pnpm run test:install` rejoue cette installation dans un projet jetable : les trois items, en source locale ou `owner/repo/item`, avec `shadcn@latest` par défaut (version résolue imprimée) ou le mode épinglé `--epingle` qui sert de gate.
 
 Étape suivante : [le premier store](/guide/first-store). Pour un parcours sans React, voir [Vanilla](/guide/vanilla).

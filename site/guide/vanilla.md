@@ -7,7 +7,7 @@ Ce guide reprend le parcours du [premier store](/guide/first-store) sans React n
 Seul le cœur est nécessaire. Ne installez pas `api-storecn-react`.
 
 ```bash
-npx shadcn@4.10.0 add WAROL52/api-storecn/api-storecn --yes
+npx shadcn@latest add WAROL52/api-storecn/api-storecn --yes
 ```
 
 La CLI installe `@tanstack/query-core`, la seule dépendance du cœur. Le code de ce guide l'importe directement, pour s'abonner aux données.
