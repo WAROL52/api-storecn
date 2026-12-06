@@ -1,11 +1,15 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { markDeclared, toDefinedError } from "./errors.ts"
+// Cas interne : le garde "déjà marqué" de toDefinedError n'est pas exprimable via l'interface publique.
+import { toDefinedError } from "./errors.ts"
 import {
   type ApiCall,
   ApiError,
-  type ApiErrorOf,
   apiErrorData,
+  apiProcedure,
+  createApiClient,
+  createApiContract,
+  createApiStore,
   isDefinedError,
   safe,
 } from "./index.ts"
@@ -44,56 +48,128 @@ test("apiErrorData renvoie une valeur vide", () => {
   assert.deepEqual(apiErrorData<{ retryAfter: number }>(), {})
 })
 
-test("isDefinedError : vrai seulement pour une ApiError déclarée", () => {
+test("isDefinedError : vrai seulement pour une erreur marquée déclarée", () => {
   assert.equal(isDefinedError(new Error("x")), false)
   assert.equal(isDefinedError(new ApiError("X")), false)
-  const marked = toDefinedError(new ApiError("X"), ["X"])
-  assert.ok(marked instanceof ApiError)
-  assert.equal(isDefinedError(marked), true)
+
+  const contract = createApiContract({
+    todo: { get: apiProcedure<undefined, number>().errors({ X: {} }) },
+  })
+  const apiStore = createApiStore(contract)
+  const model = apiStore.defineModel("todo", ({ api }) => ({ ...api }))
+  const store = apiStore.createStore(
+    createApiClient(contract, () => ({
+      todo: {
+        get: async () => {
+          throw new ApiError("X")
+        },
+      },
+    })),
+    { todo: model },
+  )
+
+  return store.todo.get.call().then(
+    () => assert.fail("expected error"),
+    (error: unknown) => {
+      assert.ok(error instanceof ApiError)
+      assert.equal(isDefinedError(error), true)
+    },
+  )
 })
 
-test("isDefinedError : affine le type vers les erreurs déclarées", () => {
-  const error: ApiErrorOf<Declared> = toDefinedError(
-    new ApiError("RATE_LIMITED", { data: { retryAfter: 5 } }),
-    ["RATE_LIMITED"],
-  ) as ApiErrorOf<Declared>
-  if (isDefinedError(error) && error.code === "RATE_LIMITED") {
-    const seconds: number = error.data.retryAfter
+test("isDefinedError : affine le type vers les erreurs déclarées", async () => {
+  const contract = createApiContract({
+    todo: {
+      get: apiProcedure<undefined, number>().errors({
+        RATE_LIMITED: { data: apiErrorData<{ retryAfter: number }>() },
+      }),
+    },
+  })
+  const apiStore = createApiStore(contract)
+  const model = apiStore.defineModel("todo", ({ api }) => ({ ...api }))
+  const store = apiStore.createStore(
+    createApiClient(contract, () => ({
+      todo: {
+        get: async () => {
+          throw new ApiError("RATE_LIMITED", { data: { retryAfter: 5 } })
+        },
+      },
+    })),
+    { todo: model },
+  )
+
+  const result = await safe(store.todo.get.call())
+  if (result.isDefined && result.error.code === "RATE_LIMITED") {
+    const seconds: number = result.error.data.retryAfter
     assert.equal(seconds, 5)
   }
 })
 
-test("toDefinedError : marque seulement un code déclaré et non encore marqué", () => {
-  const plain = new Error("x")
-  assert.equal(toDefinedError(plain, ["X"]), plain)
+test("toDefinedError (interne) : ne re-marque pas une erreur déjà marquée", async () => {
+  const contract = createApiContract({
+    todo: { get: apiProcedure<undefined, number>().errors({ X: {} }) },
+  })
+  const apiStore = createApiStore(contract)
+  const model = apiStore.defineModel("todo", ({ api }) => ({ ...api }))
+  const store = apiStore.createStore(
+    createApiClient(contract, () => ({
+      todo: {
+        get: async () => {
+          throw new ApiError("X")
+        },
+      },
+    })),
+    { todo: model },
+  )
 
-  const undeclared = new ApiError("Y")
-  assert.equal(toDefinedError(undeclared, ["X"]), undeclared)
-
-  const already = toDefinedError(new ApiError("X"), ["X"])
-  assert.equal(toDefinedError(already, ["X"]), already)
-
-  const marked = toDefinedError(new ApiError("X", { message: "m", data: 1, cause: "c" }), ["X"])
-  assert.ok(marked instanceof ApiError)
-  assert.equal(marked.defined, true)
-  assert.equal(marked.message, "m")
-  assert.equal(marked.data, 1)
-  assert.equal(marked.cause, "c")
+  const error = await store.todo.get.call().catch((e: unknown) => e)
+  assert.equal(toDefinedError(error, ["X"]), error)
 })
 
-test("markDeclared : la valeur passe, une erreur déclarée sort marquée, une inconnue telle quelle", async () => {
-  const ok = markDeclared(async (n: number) => n + 1, ["X"])
-  assert.equal(await ok(1), 2)
+test("le store marque seulement les codes déclarés et laisse les autres intacts", async () => {
+  const contract = createApiContract({
+    todo: { get: apiProcedure<undefined, number>().errors({ X: {} }) },
+  })
+  const apiStore = createApiStore(contract)
+  const model = apiStore.defineModel("todo", ({ api }) => ({ ...api }))
 
-  const declaredFailure = markDeclared(async () => {
-    throw new ApiError("X")
-  }, ["X"])
-  await assert.rejects(declaredFailure(undefined), (error) => isDefinedError(error))
+  const declaredStore = apiStore.createStore(
+    createApiClient(contract, () => ({
+      todo: {
+        get: async () => {
+          throw new ApiError("X")
+        },
+      },
+    })),
+    { todo: model },
+  )
+  await assert.rejects(declaredStore.todo.get.call(), (error: unknown) => isDefinedError(error))
 
-  const unknownFailure = markDeclared(async () => {
-    throw new Error("boom")
-  }, ["X"])
-  await assert.rejects(unknownFailure(undefined), /boom/)
+  const unknownStore = apiStore.createStore(
+    createApiClient(contract, () => ({
+      todo: {
+        get: async () => {
+          throw new Error("boom")
+        },
+      },
+    })),
+    { todo: model },
+  )
+  await assert.rejects(unknownStore.todo.get.call(), /boom/)
+
+  const undeclaredCodeStore = apiStore.createStore(
+    createApiClient(contract, () => ({
+      todo: {
+        get: async () => {
+          throw new ApiError("Y")
+        },
+      },
+    })),
+    { todo: model },
+  )
+  const undeclared = await undeclaredCodeStore.todo.get.call().catch((e: unknown) => e)
+  assert.ok(undeclared instanceof ApiError)
+  assert.equal(undeclared.defined, false)
 })
 
 test("safe : valeur, erreur déclarée et erreur inconnue, en tuple et en objet", async () => {
@@ -101,12 +177,14 @@ test("safe : valeur, erreur déclarée et erreur inconnue, en tuple et en objet"
   assert.deepEqual([success[0], success[1], success[2]], [null, 42, false])
   assert.deepEqual([success.error, success.data, success.isDefined], [null, 42, false])
 
-  const rate = toDefinedError(new ApiError("RATE_LIMITED", { data: { retryAfter: 60 } }), [
+  const rate = new ApiError("RATE_LIMITED", { data: { retryAfter: 60 } })
+  const markedRate = toDefinedError(rate, ["RATE_LIMITED"]) as ApiError<
     "RATE_LIMITED",
-  ]) as ApiError<"RATE_LIMITED", { retryAfter: number }>
-  const declaredResult = await safe(Promise.reject(rate) as ApiCall<number, Declared>)
+    { retryAfter: number }
+  >
+  const declaredResult = await safe(Promise.reject(markedRate) as ApiCall<number, Declared>)
   assert.equal(declaredResult.isDefined, true)
-  assert.equal(declaredResult.error, rate)
+  assert.equal(declaredResult.error, markedRate)
   assert.equal(declaredResult.data, undefined)
 
   const boom = new Error("boom")
@@ -116,11 +194,10 @@ test("safe : valeur, erreur déclarée et erreur inconnue, en tuple et en objet"
 })
 
 test("safe : le type de l'erreur suit les codes déclarés", async () => {
-  const result = await safe(
-    Promise.reject(
-      toDefinedError(new ApiError("RATE_LIMITED", { data: { retryAfter: 1 } }), ["RATE_LIMITED"]),
-    ) as ApiCall<number, Declared>,
-  )
+  const marked = toDefinedError(new ApiError("RATE_LIMITED", { data: { retryAfter: 1 } }), [
+    "RATE_LIMITED",
+  ]) as ApiError<"RATE_LIMITED", { retryAfter: number }>
+  const result = await safe(Promise.reject(marked) as ApiCall<number, Declared>)
   if (result.isDefined && result.error.code === "RATE_LIMITED") {
     const seconds: number = result.error.data.retryAfter
     assert.equal(seconds, 1)

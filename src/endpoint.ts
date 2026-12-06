@@ -17,7 +17,7 @@ export interface GroupState {
   inFlight: number
 }
 
-export interface GroupContext {
+interface GroupContext {
   readonly name: string
   readonly queryClient: QueryClient
   readonly state: GroupState
