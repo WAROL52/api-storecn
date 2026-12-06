@@ -30,6 +30,7 @@
 | 6 | Skill `skills/api-storecn/SKILL.md`, déploiement Pages, tag `v1.0.0` | 4, 5 | en PR #7 |
 | 7 | Docs v2 : identifiants en anglais, guides React et Vanilla, bonnes méthodes | 5, 6 | Docs v2 : en PR #10 |
 | 8 | Messages d'erreur en anglais (src, scripts, doc) | 7 | Erreurs en anglais : en PR #11 |
+| 9 | Scripts en anglais (npm et `scripts/`) | 8 | Scripts en anglais : en PR #13 |
 
 ## Règles de coordination
 
