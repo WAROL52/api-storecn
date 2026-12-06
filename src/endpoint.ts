@@ -4,6 +4,7 @@ import type {
   QueryClient,
   QueryKey,
 } from "@tanstack/query-core"
+import type { ApiCall, ApiErrorMap, ApiErrorOf, NoErrors } from "./errors.ts"
 
 // Ce que l'ApiClient fournit pour une procédure. Forme structurelle, sans oRPC.
 export interface ApiSource<TInput, TOutput> {
@@ -76,10 +77,10 @@ export interface MutationConfig<TInput, TQueries = Record<string, unknown>> {
   readonly invalidates?: readonly QueryKey[]
 }
 
-export interface MutationCallbacks<TInput, TOutput> {
-  readonly onSuccess?: MutationOptions<TOutput, Error, TInput, unknown>["onSuccess"]
-  readonly onError?: MutationOptions<TOutput, Error, TInput, unknown>["onError"]
-  readonly onSettled?: MutationOptions<TOutput, Error, TInput, unknown>["onSettled"]
+export interface MutationCallbacks<TInput, TOutput, TErrors extends ApiErrorMap = NoErrors> {
+  readonly onSuccess?: MutationOptions<TOutput, ApiErrorOf<TErrors>, TInput, unknown>["onSuccess"]
+  readonly onError?: MutationOptions<TOutput, ApiErrorOf<TErrors>, TInput, unknown>["onError"]
+  readonly onSettled?: MutationOptions<TOutput, ApiErrorOf<TErrors>, TInput, unknown>["onSettled"]
 }
 
 export interface MutationSnapshot {
@@ -101,24 +102,30 @@ export interface ReadableEndpoint<TInput, TOutput> {
 
 // Endpoint d'une procédure : mêmes options (lecture et écriture) pour toutes.
 // Le choix du mode se fait à l'appel : call (cache d'abord) ou mutate (optimiste).
-export interface ProcedureEndpoint<TInput, TOutput, TQueries = Record<string, unknown>>
-  extends CacheMaintenance<TInput, TOutput>,
+export interface ProcedureEndpoint<
+  TInput,
+  TOutput,
+  TQueries = Record<string, unknown>,
+  TErrors extends ApiErrorMap = NoErrors,
+> extends CacheMaintenance<TInput, TOutput>,
     ReadableEndpoint<TInput, TOutput> {
   queryKey(input: TInput): QueryKey
   queryOptions(options?: { input?: TInput } & Record<string, unknown>): FetchQueryOptions<TOutput>
   mutationKey(): QueryKey
   mutationOptions(
-    callbacks?: MutationCallbacks<TInput, TOutput>,
-  ): MutationOptions<TOutput, Error, TInput, MutationSnapshot>
+    callbacks?: MutationCallbacks<TInput, TOutput, TErrors>,
+  ): MutationOptions<TOutput, ApiErrorOf<TErrors>, TInput, MutationSnapshot>
   // Synchrone, cache seul.
   getCached(...args: OptionalInput<TInput>): TOutput | undefined
   // Cache d'abord ; réseau si absent.
-  call(...args: CallArgs<TInput>): Promise<TOutput>
+  call(...args: CallArgs<TInput>): ApiCall<TOutput, TErrors>
   // Optimiste, puis invalidation du groupe.
-  mutate(...args: CallArgs<TInput>): Promise<TOutput>
+  mutate(...args: CallArgs<TInput>): ApiCall<TOutput, TErrors>
   // Réseau forcé ; met le cache à jour.
-  fetch(...args: CallArgs<TInput>): Promise<TOutput>
-  customize(next: MutationConfig<TInput, TQueries>): ProcedureEndpoint<TInput, TOutput, TQueries>
+  fetch(...args: CallArgs<TInput>): ApiCall<TOutput, TErrors>
+  customize(
+    next: MutationConfig<TInput, TQueries>,
+  ): ProcedureEndpoint<TInput, TOutput, TQueries, TErrors>
 }
 
 export interface CustomEndpoint<TInput, TOutput> extends CacheMaintenance<TInput, TOutput> {
@@ -127,6 +134,13 @@ export interface CustomEndpoint<TInput, TOutput> extends CacheMaintenance<TInput
   call(...args: CallArgs<TInput>): Promise<TOutput>
   // Dernier résultat écrit par call pour cette entrée.
   getCached(...args: OptionalInput<TInput>): TOutput | undefined
+}
+
+// Marque une Promise d'appel avec ses erreurs déclarées : type seul, la valeur est la même.
+function withErrors<TOutput, TErrors extends ApiErrorMap>(
+  promise: Promise<TOutput>,
+): ApiCall<TOutput, TErrors> {
+  return promise as ApiCall<TOutput, TErrors>
 }
 
 // Lit l'entrée d'un appel `{ input }`. Le seul cast est justifié par CallArgs.
@@ -216,11 +230,16 @@ function buildOn<TVars, TQueries>(
 
 // Endpoint d'une procédure. Clés : [groupe, procédure, { input }] pour les lectures,
 // [groupe, procédure] pour les écritures.
-export function createEndpoint<TInput, TOutput, TQueries = Record<string, unknown>>(
+export function createEndpoint<
+  TInput,
+  TOutput,
+  TQueries = Record<string, unknown>,
+  TErrors extends ApiErrorMap = NoErrors,
+>(
   source: ApiSource<TInput, TOutput>,
   group: GroupContext,
   config: MutationConfig<TInput, TQueries> = {},
-): ProcedureEndpoint<TInput, TOutput, TQueries> {
+): ProcedureEndpoint<TInput, TOutput, TQueries, TErrors> {
   const { queryClient: client } = group
   const keyOf = (input: TInput): QueryKey => [group.name, source.procedure, { input }]
   const prefixOf = (input: TInput | undefined): QueryKey =>
@@ -228,8 +247,8 @@ export function createEndpoint<TInput, TOutput, TQueries = Record<string, unknow
   const queryFnFor = (input: TInput) => () => source.call(input)
 
   const mutationOptions = (
-    callbacks: MutationCallbacks<TInput, TOutput> = {},
-  ): MutationOptions<TOutput, Error, TInput, MutationSnapshot> => ({
+    callbacks: MutationCallbacks<TInput, TOutput, TErrors> = {},
+  ): MutationOptions<TOutput, ApiErrorOf<TErrors>, TInput, MutationSnapshot> => ({
     mutationKey: [group.name, source.procedure],
     mutationFn: (input: TInput) => source.call(input),
     onMutate: async (variables) => {
@@ -265,15 +284,19 @@ export function createEndpoint<TInput, TOutput, TQueries = Record<string, unknow
     onSuccess: callbacks.onSuccess,
   })
 
-  const callQuery = (...args: CallArgs<TInput>): Promise<TOutput> => {
+  const callQuery = (...args: CallArgs<TInput>): ApiCall<TOutput, TErrors> => {
     const input = callInput<TInput>(args)
-    return client.ensureQueryData({ queryKey: keyOf(input), queryFn: queryFnFor(input) })
+    return withErrors<TOutput, TErrors>(
+      client.ensureQueryData({ queryKey: keyOf(input), queryFn: queryFnFor(input) }),
+    )
   }
 
-  const callMutation = (...args: CallArgs<TInput>): Promise<TOutput> =>
-    client.getMutationCache().build(client, mutationOptions()).execute(callInput<TInput>(args))
+  const callMutation = (...args: CallArgs<TInput>): ApiCall<TOutput, TErrors> =>
+    withErrors<TOutput, TErrors>(
+      client.getMutationCache().build(client, mutationOptions()).execute(callInput<TInput>(args)),
+    )
 
-  const endpoint: ProcedureEndpoint<TInput, TOutput, TQueries> = {
+  const endpoint: ProcedureEndpoint<TInput, TOutput, TQueries, TErrors> = {
     ...maintenance<TInput, TOutput>(client, prefixOf, keyOf),
     queryKey: keyOf,
     queryOptions: (options = {}) => {
@@ -287,7 +310,9 @@ export function createEndpoint<TInput, TOutput, TQueries = Record<string, unknow
     mutate: callMutation,
     fetch: (...args) => {
       const input = callInput<TInput>(args)
-      return client.fetchQuery({ queryKey: keyOf(input), queryFn: queryFnFor(input), staleTime: 0 })
+      return withErrors<TOutput, TErrors>(
+        client.fetchQuery({ queryKey: keyOf(input), queryFn: queryFnFor(input), staleTime: 0 }),
+      )
     },
     customize: (next) => createEndpoint(source, group, { ...config, ...next }),
   }

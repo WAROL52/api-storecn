@@ -4,7 +4,7 @@
 # Le déclencheur est le TAG `v*`, pas le push sur `main` : le site doit être exactement la version
 # livrée. `workflow_dispatch` permet de rejouer un déploiement raté sans attendre un nouveau tag.
 #
-# Ce workflow CONSTRUIT le site (`npm ci` puis `npm run docs:build`) au lieu de
+# Ce workflow CONSTRUIT le site (`pnpm install --frozen-lockfile` puis `pnpm run docs:build`) au lieu de
 # récupérer l'artefact d'un autre workflow : cet artefact peut avoir été construit sur une autre tête
 # de branche que celle du tag.
 name: Deploy
@@ -39,14 +39,15 @@ jobs:
       url: ${{ steps.publie.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: npm
-      - run: npm ci
-      # Le `base` du site vient de `site/.vitepress/config.mts` et est gardé par `npm run docs:check`.
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Le `base` du site vient de `site/.vitepress/config.mts` et est gardé par `ppnpm run docs:check`.
       - name: construire le site
-        run: npm run docs:build
+        run: pnpm run docs:build
       - name: déposer l'artefact du site
         uses: actions/upload-pages-artifact@v3
         with:

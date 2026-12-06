@@ -11,6 +11,7 @@ import {
   type ProcedureEndpoint,
   type ReadableEndpoint,
 } from "./endpoint.ts"
+import { type ApiErrorMap, markDeclared } from "./errors.ts"
 import { createState, type State } from "./state.ts"
 
 // Sorties de chaque procédure du groupe, par nom : ce que on.<procédure> sait cibler.
@@ -19,7 +20,9 @@ export type OutputsOf<G extends ApiGroup> = {
 }
 
 export type EndpointOf<P, Q = Record<string, unknown>> =
-  P extends ApiProcedure<infer I, infer O> ? ProcedureEndpoint<I, O, Q> : never
+  P extends ApiProcedure<infer I, infer O, infer E extends ApiErrorMap>
+    ? ProcedureEndpoint<I, O, Q, E>
+    : never
 
 export type GroupEndpoints<G extends ApiGroup> = {
   readonly [K in keyof G]: EndpointOf<G[K], OutputsOf<G>>
@@ -207,8 +210,12 @@ function buildApi(
   group: GroupContext,
 ): Record<string, ApiEndpoint> {
   const api: Record<string, ApiEndpoint> = {}
-  for (const procedure of Object.keys(groupContract)) {
-    const call = resolveProcedure(client, group.name, procedure)
+  for (const [procedure, definition] of Object.entries(groupContract)) {
+    // Une erreur levée par l'appel est « déclarée » si son code figure dans le contrat de la procédure.
+    const call = markDeclared(
+      resolveProcedure(client, group.name, procedure),
+      definition["~errors"],
+    )
     api[procedure] = createEndpoint({ procedure, call }, group)
   }
   return api

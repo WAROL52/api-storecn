@@ -21,6 +21,11 @@
           "target": "~/endpoint.ts"
         },
         {
+          "path": "src/errors.ts",
+          "type": "registry:file",
+          "target": "~/errors.ts"
+        },
+        {
           "path": "src/state.ts",
           "type": "registry:file",
           "target": "~/state.ts"
