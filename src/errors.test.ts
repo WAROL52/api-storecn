@@ -27,18 +27,17 @@ test("ApiError : message par défaut = code, non déclarée par défaut", () => 
   assert.ok(error instanceof Error)
 })
 
-test("ApiError : message, données, cause et defined sont gardés", () => {
+test("ApiError : message, données et cause sont gardés ; defined n'est pas forgeable", () => {
   const cause = new Error("réseau")
   const error = new ApiError("RATE_LIMITED", {
     message: "trop de requêtes",
     data: { retryAfter: 60 },
     cause,
-    defined: true,
   })
   assert.equal(error.message, "trop de requêtes")
   assert.deepEqual(error.data, { retryAfter: 60 })
   assert.equal(error.cause, cause)
-  assert.equal(error.defined, true)
+  assert.equal(error.defined, false)
 })
 
 test("apiErrorData renvoie une valeur vide", () => {
@@ -48,14 +47,16 @@ test("apiErrorData renvoie une valeur vide", () => {
 test("isDefinedError : vrai seulement pour une ApiError déclarée", () => {
   assert.equal(isDefinedError(new Error("x")), false)
   assert.equal(isDefinedError(new ApiError("X")), false)
-  assert.equal(isDefinedError(new ApiError("X", { defined: true })), true)
+  const marked = toDefinedError(new ApiError("X"), ["X"])
+  assert.ok(marked instanceof ApiError)
+  assert.equal(isDefinedError(marked), true)
 })
 
 test("isDefinedError : affine le type vers les erreurs déclarées", () => {
-  const error: ApiErrorOf<Declared> = new ApiError("RATE_LIMITED", {
-    data: { retryAfter: 5 },
-    defined: true,
-  })
+  const error: ApiErrorOf<Declared> = toDefinedError(
+    new ApiError("RATE_LIMITED", { data: { retryAfter: 5 } }),
+    ["RATE_LIMITED"],
+  ) as ApiErrorOf<Declared>
   if (isDefinedError(error) && error.code === "RATE_LIMITED") {
     const seconds: number = error.data.retryAfter
     assert.equal(seconds, 5)
@@ -69,7 +70,7 @@ test("toDefinedError : marque seulement un code déclaré et non encore marqué"
   const undeclared = new ApiError("Y")
   assert.equal(toDefinedError(undeclared, ["X"]), undeclared)
 
-  const already = new ApiError("X", { defined: true })
+  const already = toDefinedError(new ApiError("X"), ["X"])
   assert.equal(toDefinedError(already, ["X"]), already)
 
   const marked = toDefinedError(new ApiError("X", { message: "m", data: 1, cause: "c" }), ["X"])
@@ -100,7 +101,9 @@ test("safe : valeur, erreur déclarée et erreur inconnue, en tuple et en objet"
   assert.deepEqual([success[0], success[1], success[2]], [null, 42, false])
   assert.deepEqual([success.error, success.data, success.isDefined], [null, 42, false])
 
-  const rate = new ApiError("RATE_LIMITED", { data: { retryAfter: 60 }, defined: true })
+  const rate = toDefinedError(new ApiError("RATE_LIMITED", { data: { retryAfter: 60 } }), [
+    "RATE_LIMITED",
+  ]) as ApiError<"RATE_LIMITED", { retryAfter: number }>
   const declaredResult = await safe(Promise.reject(rate) as ApiCall<number, Declared>)
   assert.equal(declaredResult.isDefined, true)
   assert.equal(declaredResult.error, rate)
@@ -115,7 +118,7 @@ test("safe : valeur, erreur déclarée et erreur inconnue, en tuple et en objet"
 test("safe : le type de l'erreur suit les codes déclarés", async () => {
   const result = await safe(
     Promise.reject(
-      new ApiError("RATE_LIMITED", { data: { retryAfter: 1 }, defined: true }),
+      toDefinedError(new ApiError("RATE_LIMITED", { data: { retryAfter: 1 } }), ["RATE_LIMITED"]),
     ) as ApiCall<number, Declared>,
   )
   if (result.isDefined && result.error.code === "RATE_LIMITED") {

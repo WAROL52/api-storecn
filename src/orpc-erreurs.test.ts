@@ -57,7 +57,7 @@ function clientRunning(run: (input: unknown) => unknown) {
   }
 }
 
-test("une erreur de type ORPCError est convertie en ApiError défini", async () => {
+test("une erreur de type ORPCError est convertie en ApiError (code/data/cause seulement)", async () => {
   const client = clientRunning(async () => {
     throw Object.assign(new Error("absent"), {
       code: "NOT_FOUND",
@@ -72,7 +72,8 @@ test("une erreur de type ORPCError est convertie en ApiError défini", async () 
   assert.equal(error.message, "absent")
   assert.deepEqual(error.data, { id: 1 })
   assert.equal(error.cause, "c")
-  assert.equal(isDefinedError(error), true)
+  assert.equal(error.defined, false)
+  assert.equal(isDefinedError(error), false)
 })
 
 test("une erreur sans defined booléen ou sans code texte reste intacte", async () => {

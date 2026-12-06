@@ -75,6 +75,8 @@ if (isDefinedError(error) && error.code === "RATE_LIMITED") {
 
 `ApiError` a les mêmes champs qu'`ORPCError` : `code`, `message`, `data`, `defined`, `cause`. Il n'a pas de `status` : c'est l'affaire de l'adaptateur HTTP.
 
+`defined` est en lecture seule. Seul le module d'erreurs le pose, quand le code figure dans le contrat. On ne peut pas le passer au constructeur.
+
 Dans un mock, levez-la vous-même :
 
 ```ts
@@ -85,7 +87,7 @@ Le compilateur ne vérifie pas que le code est déclaré. Un test du mock doit l
 
 ## Avec oRPC
 
-`convertOrpcContractToApiContract` lit les codes de `errorMap`. `convertOrpcClientToApiClient` transforme chaque `ORPCError` en `ApiError`, avec le même code, les mêmes données, la même cause et le même `defined`. Les données des erreurs oRPC ne sont pas typées : les schémas de `errorMap` ne sont pas recopiés dans le contrat.
+`convertOrpcContractToApiContract` lit les codes de `errorMap`. `convertOrpcClientToApiClient` transforme chaque `ORPCError` en `ApiError` avec le même code, le même message, les mêmes données et la même cause. Il ne copie pas `defined` : le marquage est décidé par le contrat au seam du Store. Les données des erreurs oRPC ne sont pas typées : les schémas de `errorMap` ne sont pas recopiés dans le contrat.
 
 Voir [l'adaptateur oRPC](/reference/orpc-adapter) et [l'ADR 0003](https://github.com/WAROL52/api-storecn/blob/develop/docs/adr/0003-erreurs-au-format-orpc.md).
 
