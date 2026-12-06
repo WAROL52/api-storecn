@@ -2,10 +2,10 @@
 
 Un modèle décrit ce que le store expose pour un groupe. Il est créé avec `defineModel` et prend la forme d'une fabrique : elle reçoit un contexte, et renvoie l'objet que les composants liront.
 
-## `defineModel(groupe, fabrique)`
+## `defineModel(group, factory)`
 
 ```ts
-const todoModele = apiStore.defineModel("todo", (contexte) => ({ ...contexte.api }))
+const todoModel = apiStore.defineModel("todo", (context) => ({ ...context.api }))
 ```
 
 Le groupe doit exister dans le contrat. Sinon, `defineModel` lève une erreur, et TypeScript la signale aussi.
@@ -17,7 +17,7 @@ La fabrique reçoit quatre éléments :
 | Élément | Rôle |
 | --- | --- |
 | `api` | Un endpoint par procédure du groupe. C'est là que vivent `call`, `mutate`, `fetch`. |
-| `createEndpoint` | Crée un endpoint propre au modèle : une fonction maison, ou une [vue dérivée](/reference/vue-derivee). |
+| `createEndpoint` | Crée un endpoint propre au modèle : une fonction maison, ou une [vue dérivée](/reference/derived-view). |
 | `createState` | Crée un état local : une valeur qui peut changer, et que les composants observent. |
 | `createTempId` | Renvoie un identifiant provisoire, négatif, pour une ligne ajoutée avant la réponse du serveur. |
 
@@ -33,10 +33,10 @@ Chaque endpoint d'une procédure a les mêmes méthodes.
 | `fetch(...)` | Lit : toujours le réseau, et met le cache à jour. |
 | `mutate(...)` | Écrit : applique les mises à jour optimistes configurées, appelle le serveur, puis recharge le groupe. |
 | `getCached(...)` | Lit le cache, sans appel. |
-| `setData(entree, valeur)` | Écrit directement dans le cache. |
+| `setData(input, value)` | Écrit directement dans le cache. |
 | `invalidate(...)` | Marque le cache comme périmé. |
 | `cancel(...)` | Annule les requêtes en cours pour ce cache. |
-| `queryKey(entree)` | La clé de cache, utile pour TanStack Query. |
+| `queryKey(input)` | La clé de cache, utile pour TanStack Query. |
 | `queryOptions(...)` | Les options pour `useQuery`. |
 | `mutationOptions(...)` | Les options pour `useMutation`. |
 | `customize(config)` | Renvoie une copie avec une autre configuration (optimistes, invalidations). |
@@ -53,38 +53,38 @@ Une écriture est lente : le réseau prend du temps. Une mise à jour **optimist
 
 Le paquet fournit trois verbes, à utiliser dans `optimistic` :
 
-- `on.<procedure>.append(fabrique)` : ajoute un élément à la fin de la liste.
-- `on.<procedure>.update(critere, mise)` : modifie les éléments qui correspondent.
-- `on.<procedure>.remove(critere)` : retire les éléments qui correspondent.
+- `on.<procedure>.append(factory)` : ajoute un élément à la fin de la liste.
+- `on.<procedure>.update(match, change)` : modifie les éléments qui correspondent.
+- `on.<procedure>.remove(match)` : retire les éléments qui correspondent.
 
 Pour le critère, `selector.matchKey("id")` compare un champ entre l'élément et les variables de l'écriture.
 
-```ts [src/exemples/modele-complet.ts]
+```ts [src/examples/model-complete.ts]
 import { createApiStore } from "../../index.ts"
-import { contrat } from "../api/contrat.ts"
+import { contract } from "../api/contract.ts"
 
-const apiStore = createApiStore(contrat)
+const apiStore = createApiStore(contract)
 
-export const todoModele = apiStore.defineModel(
+export const todoModel = apiStore.defineModel(
   "todo",
   ({ api, createEndpoint, createState, createTempId }) => {
-    // Endpoint maison : appelle la fonction à chaque fois, puis garde le dernier résultat.
-    const compteOuvertes = createEndpoint<undefined, number>("compteOuvertes", async () => {
+    // Custom endpoint: runs the function on each call, then keeps the last result in the cache.
+    const openCount = createEndpoint<undefined, number>("openCount", async () => {
       const todos = await api.getAll.call()
       return todos.filter((todo) => !todo.done).length
     })
 
     return {
       ...api,
-      compteOuvertes,
-      filtre: createState<"tous" | "ouvertes">("tous"),
-      // Ajout optimiste : la ligne apparaît tout de suite, avec un id provisoire.
+      openCount,
+      filter: createState<"all" | "open">("all"),
+      // Optimistic add: the row appears at once, with a temporary id.
       create: api.create.customize({
         optimistic: (on) => [
           on.getAll.append(({ text }) => ({ id: createTempId(), text, done: false })),
         ],
       }),
-      // Suppression optimiste : la ligne disparaît tout de suite.
+      // Optimistic delete: the row disappears at once.
       delete: api.delete.customize({
         optimistic: (on, { selector }) => [on.getAll.remove(selector.matchKey("id"))],
       }),
@@ -97,11 +97,11 @@ export const todoModele = apiStore.defineModel(
 
 Quand la dernière écriture en cours d'un groupe se termine, succès ou échec, le paquet marque les listes du groupe comme périmées. Pour changer ce comportement :
 
-- `invalidates: [clé]` : ne recharge que les clés données.
+- `invalidates: [key]` : ne recharge que les clés données.
 - `invalidates: []` : ne recharge rien.
 
 ```ts
-const sansRechargement = api.delete.customize({ invalidates: [] })
+const withoutRefetch = api.delete.customize({ invalidates: [] })
 ```
 
-Suite : [la vue dérivée](/reference/vue-derivee).
+Suite : [la vue dérivée](/reference/derived-view).

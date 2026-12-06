@@ -27,9 +27,9 @@ Vérifiez : `npx tsc --noEmit` ne doit rien signaler. Les imports se terminent p
 
 ## 2. Déclarer le contrat
 
-Le contrat décrit l'API une seule fois. Chaque appel est une **procédure** typée par son entrée et sa sortie ; `undefined` veut dire « pas d'entrée ».
+Le contrat décrit l'API une seule fois. Chaque appel est une **procédure** typée par son entrée et sa sortie ; `undefined` veut dire « pas d'entrée ». Nommez les procédures par un verbe anglais (`getAll`, `create`, `toggle`, `delete`).
 
-```ts [src/api/contrat.ts]
+```ts [src/api/contract.ts]
 import { apiProcedure, createApiContract } from "../../index.ts"
 
 export interface Todo {
@@ -38,7 +38,7 @@ export interface Todo {
   done: boolean
 }
 
-export const contrat = createApiContract({
+export const contract = createApiContract({
   todo: {
     getAll: apiProcedure<undefined, Todo[]>(),
     create: apiProcedure<{ text: string }, Todo>(),
@@ -56,63 +56,65 @@ Créez la fabrique une seule fois par contrat, puis décrivez chaque groupe avec
 ```ts [src/api/store.ts]
 import type { ApiClient } from "../../index.ts"
 import { createApiStore } from "../../index.ts"
-import { contrat } from "./contrat.ts"
+import { contract } from "./contract.ts"
 
-const apiStore = createApiStore(contrat)
+const apiStore = createApiStore(contract)
 
-export const todoModele = apiStore.defineModel("todo", ({ api, createState, createEndpoint }) => ({
+export const todoModel = apiStore.defineModel("todo", ({ api, createState, createEndpoint }) => ({
   ...api,
-  filtre: createState<"tous" | "ouverts">("tous"),
-  ouvertes: createEndpoint(api.getAll, {
+  filter: createState<"all" | "open">("all"),
+  openTodos: createEndpoint(api.getAll, {
     select: (todos) => todos.filter((todo) => !todo.done),
   }),
 }))
 
-export function creerStore(client: ApiClient<typeof contrat>) {
-  return apiStore.createStore(client, { todo: todoModele })
+export function createTodoStore(client: ApiClient<typeof contract>) {
+  return apiStore.createStore(client, { todo: todoModel })
 }
 
-export type Store = ReturnType<typeof creerStore>
+export type TodoStore = ReturnType<typeof createTodoStore>
 ```
 
-Chaque store a son propre cache : deux stores ne partagent rien. La vue `ouvertes` (`createEndpoint` avec `select`) filtre le résultat du parent sans appel réseau de plus.
+Chaque store a son propre cache : deux stores ne partagent rien. La vue `openTodos` (`createEndpoint` avec `select`) filtre le résultat du parent sans appel réseau de plus.
+
+Créez le store **une fois**, hors des composants. Dans React, passez-le à `StoreProvider`.
 
 ## 4. Écrire le client réel et le mock
 
-Le **client** est le seul endroit où le réseau est utilisé. `createApiClient` exige une fonction pour chaque procédure du contrat : un oubli est signalé par TypeScript.
-
-Le **mock** est un client en mémoire, typé par le même contrat. Il sert à développer sans serveur et à tester.
+Le **client** est le seul endroit où le réseau est utilisé. `createApiClient` exige une fonction pour chaque procédure du contrat : un oubli est signalé par TypeScript et lève une erreur à la création.
 
 ```ts [src/api/mock.ts]
 import { createApiClient } from "../../index.ts"
-import { contrat, type Todo } from "./contrat.ts"
+import { contract, type Todo } from "./contract.ts"
 
-export function creerMock(depart: readonly Todo[] = []) {
-  // Une copie : le mock ne doit pas partager ses données avec l'appelant.
-  const todos: Todo[] = structuredClone([...depart])
-  let prochainId = todos.reduce((max, todo) => Math.max(max, todo.id), 0) + 1
+export function createMock(initial: readonly Todo[] = []) {
+  // A copy: the mock must not share its data with the caller.
+  const todos: Todo[] = structuredClone([...initial])
+  let nextId = todos.reduce((max, todo) => Math.max(max, todo.id), 0) + 1
 
-  return createApiClient(contrat, () => ({
+  return createApiClient(contract, () => ({
     todo: {
       getAll: async () => structuredClone(todos),
       create: async ({ text }) => {
-        const todo: Todo = { id: prochainId, text, done: false }
-        prochainId += 1
+        const todo: Todo = { id: nextId, text, done: false }
+        nextId += 1
         todos.push(todo)
         return todo
       },
       toggle: async ({ id }) => {
-        const todo = todos.find((t) => t.id === id)
-        if (!todo) throw new Error(`tâche ${id} introuvable`)
+        const todo = todos.find((item) => item.id === id)
+        if (todo === undefined) throw new Error(`todo ${id} not found`)
         todo.done = !todo.done
-        return structuredClone(todo)
+        return { ...todo }
       },
     },
   }))
 }
 ```
 
-Pour le client réel, écrivez la même forme avec `fetch` à l'intérieur de chaque fonction, sur le modèle de `src/api/client.ts` dans le guide (`premier-store`). Vérifiez `reponse.ok` dans votre vrai code : le guide ne le fait pas.
+Le mock de cet exemple ne fournit pas `delete` : `createApiClient` refuse donc la création. Ajoutez la procédure, ou retirez-la du contrat.
+
+Pour le client réel, écrivez la même forme avec `fetch` à l'intérieur de chaque fonction, sur le modèle de `src/api/client.ts` dans le guide [premier store](https://warol52.github.io/api-storecn/guide/first-store). Levez une erreur si `response.ok` est faux, pour ne jamais mettre en cache le corps d'une erreur.
 
 ## 5. Lire et écrire
 
@@ -124,9 +126,11 @@ Pour le client réel, écrivez la même forme avec `fetch` à l'intérieur de ch
 | `mutate({ input })` | Écrit sur le serveur ; les listes du groupe sont marquées à recharger. |
 
 ```ts
-await store.todo.create.mutate({ input: { text: "Acheter du pain" } })
-const todos = await store.todo.getAll.fetch() // fetch, pas call, après une écriture
+await store.todo.create.mutate({ input: { text: "Buy bread" } })
+const todos = await store.todo.getAll.fetch() // fetch, not call, after a write
 ```
+
+Ne modifiez jamais le tableau renvoyé par `getCached()` : c'est celui du cache. Passez par `mutate` ou `setData` avec un nouveau tableau.
 
 ## 6. Tester
 
@@ -139,17 +143,17 @@ Node fournit son lanceur de tests : rien à installer. Ajoutez au `package.json`
 ```ts [src/api/todo.test.ts]
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { creerMock } from "./mock.ts"
-import { creerStore } from "./store.ts"
+import { createMock } from "./mock.ts"
+import { createTodoStore } from "./store.ts"
 
-test("créer une tâche la fait apparaître dans la liste", async () => {
-  const store = creerStore(creerMock())
+test("a created todo appears in the list", async () => {
+  const store = createTodoStore(createMock())
 
-  await store.todo.create.mutate({ input: { text: "Acheter du pain" } })
+  await store.todo.create.mutate({ input: { text: "Buy bread" } })
   const todos = await store.todo.getAll.fetch()
 
   assert.equal(todos.length, 1)
-  assert.equal(todos[0]?.text, "Acheter du pain")
+  assert.equal(todos[0]?.text, "Buy bread")
 })
 ```
 
@@ -157,8 +161,9 @@ Lancez `npm test`. Chaque test crée son propre store et son propre mock, et ne 
 
 ## Pièges fréquents
 
-- « absente du client » : le client ou le mock ne fournit pas une procédure du contrat. Ajoutez-la.
+- "is missing from the client" : le client ou le mock ne fournit pas une procédure du contrat. Ajoutez-la.
 - Une valeur périmée après une écriture : utilisez `fetch()`, pas `call()`.
-- Un hook React qui lève une erreur : `useStore` doit être appelé sous `StoreProvider` (paquet `api-storecn-react`).
+- Un hook React qui lève une erreur : `useStore` must be called under `StoreProvider` (paquet `api-storecn-react`).
+- Un test React en `.tsx` : `node --test` ne lit pas le JSX. Utilisez un lanceur qui le compile.
 
-Référence complète : https://warol52.github.io/api-storecn/ (guide pas à pas, référence de l'API, glossaire).
+Référence complète : https://warol52.github.io/api-storecn/ (guide pas à pas, guides React, Vanilla et bonnes méthodes, référence de l'API, glossaire).

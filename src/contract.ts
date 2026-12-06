@@ -54,7 +54,7 @@ export function resolveProcedure(
   // Un groupe oRPC réel est une fonction (proxy) : il faut accepter objets et fonctions.
   const fn: unknown = isObjectLike(groupClient) ? groupClient[procedure] : undefined
   if (typeof fn !== "function") {
-    throw new Error(`api-storecn : la procédure « ${group}.${procedure} » est absente du client`)
+    throw new Error(`api-storecn: procedure "${group}.${procedure}" is missing from the client`)
   }
   return (input) => Reflect.apply(fn, groupClient, [input])
 }

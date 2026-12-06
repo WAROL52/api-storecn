@@ -4,28 +4,27 @@ Une vue dérivée transforme le résultat d'un endpoint parent. Elle ne fait pas
 
 ## `createEndpoint(parent, { select })`
 
-```ts [src/exemples/vue-derivee.ts]
+```ts [src/examples/derived-view.ts]
 import { createApiStore } from "../../index.ts"
-import { contrat } from "../api/contrat.ts"
-import { creerMock } from "../api/mock.ts"
+import { contract } from "../api/contract.ts"
+import { createMock } from "../api/mock.ts"
 
-const apiStore = createApiStore(contrat)
+const apiStore = createApiStore(contract)
 
-const todoModele = apiStore.defineModel("todo", ({ api, createEndpoint }) => ({
+const todoModel = apiStore.defineModel("todo", ({ api, createEndpoint }) => ({
   ...api,
-  // Même clé de cache que getAll : aucun appel réseau de plus.
-  ouvertes: createEndpoint(api.getAll, {
+  // Same cache key as getAll: no extra network call.
+  openTodos: createEndpoint(api.getAll, {
     select: (todos) => todos.filter((todo) => !todo.done),
   }),
-  nombreOuvertes: createEndpoint(api.getAll, {
+  openCount: createEndpoint(api.getAll, {
     select: (todos) => todos.filter((todo) => !todo.done).length,
   }),
 }))
 
-export const store = apiStore.createStore(
-  creerMock([{ id: 1, text: "Lire", done: false }]),
-  { todo: todoModele },
-)
+export const store = apiStore.createStore(createMock([{ id: 1, text: "Read", done: false }]), {
+  todo: todoModel,
+})
 ```
 
 ## Comportement
@@ -40,6 +39,6 @@ Quand le parent est mis à jour (par `setData`, `fetch` ou une écriture), la vu
 
 ## Quand l'utiliser
 
-Pour une liste filtrée, un compte, une somme : tout ce qui se calcule à partir d'une liste déjà chargée. Si le calcul demande un autre appel réseau, ce n'est pas une vue : utilisez `createEndpoint(nom, fonction)` comme dans le [modèle](/reference/modele).
+Pour une liste filtrée, un compte, une somme : tout ce qui se calcule à partir d'une liste déjà chargée. Si le calcul demande un autre appel réseau, ce n'est pas une vue : utilisez `createEndpoint(name, fn)` comme dans le [modèle](/reference/model).
 
-Suite : [l'adaptateur oRPC](/reference/adaptateur-orpc).
+Suite : [l'adaptateur oRPC](/reference/orpc-adapter).

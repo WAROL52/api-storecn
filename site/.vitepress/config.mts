@@ -10,33 +10,47 @@ export default defineConfig({
   cleanUrls: true,
   themeConfig: {
     nav: [
-      { text: "Pourquoi", link: "/pourquoi" },
-      { text: "Guide", link: "/guide/installer" },
-      { text: "Référence", link: "/reference/contrat" },
-      { text: "Glossaire", link: "/glossaire" },
+      { text: "Pourquoi", link: "/why" },
+      { text: "Guide", link: "/guide/install" },
+      { text: "React", link: "/guide/react" },
+      { text: "Vanilla", link: "/guide/vanilla" },
+      { text: "Bonnes méthodes", link: "/guide/best-practices" },
+      { text: "Référence", link: "/reference/contract" },
+      { text: "Glossaire", link: "/glossary" },
     ],
     sidebar: {
       "/guide/": [
         {
           text: "Guide pas à pas",
           items: [
-            { text: "1. Installer", link: "/guide/installer" },
-            { text: "2. Premier store", link: "/guide/premier-store" },
-            { text: "3. Premier mock", link: "/guide/premier-mock" },
-            { text: "4. Tester", link: "/guide/tester" },
+            { text: "1. Installer", link: "/guide/install" },
+            { text: "2. Premier store", link: "/guide/first-store" },
+            { text: "3. Premier mock", link: "/guide/first-mock" },
+            { text: "4. Tester", link: "/guide/test" },
           ],
+        },
+        {
+          text: "Selon votre environnement",
+          items: [
+            { text: "React", link: "/guide/react" },
+            { text: "Vanilla (TypeScript pur)", link: "/guide/vanilla" },
+          ],
+        },
+        {
+          text: "Bonnes méthodes",
+          items: [{ text: "Bonnes méthodes", link: "/guide/best-practices" }],
         },
       ],
       "/reference/": [
         {
           text: "Référence",
           items: [
-            { text: "Contrat", link: "/reference/contrat" },
+            { text: "Contrat", link: "/reference/contract" },
             { text: "Client", link: "/reference/client" },
             { text: "Store", link: "/reference/store" },
-            { text: "Modèle", link: "/reference/modele" },
-            { text: "Vue dérivée", link: "/reference/vue-derivee" },
-            { text: "Adaptateur oRPC", link: "/reference/adaptateur-orpc" },
+            { text: "Modèle", link: "/reference/model" },
+            { text: "Vue dérivée", link: "/reference/derived-view" },
+            { text: "Adaptateur oRPC", link: "/reference/orpc-adapter" },
           ],
         },
       ],

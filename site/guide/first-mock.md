@@ -10,25 +10,25 @@ Le mock reçoit le **même contrat** que le vrai client. TypeScript vérifie don
 
 ```ts [src/api/mock.ts]
 import { createApiClient } from "../../index.ts"
-import { contrat, type Todo } from "./contrat.ts"
+import { contract, type Todo } from "./contract.ts"
 
-export function creerMock(depart: readonly Todo[] = []) {
-  // Une copie : le mock ne doit pas partager ses données avec l'appelant.
-  const todos: Todo[] = structuredClone([...depart])
-  let prochainId = todos.reduce((max, todo) => Math.max(max, todo.id), 0) + 1
+export function createMock(initial: readonly Todo[] = []) {
+  // A copy: the mock must not share its data with the caller.
+  const todos: Todo[] = structuredClone([...initial])
+  let nextId = todos.reduce((max, todo) => Math.max(max, todo.id), 0) + 1
 
-  return createApiClient(contrat, () => ({
+  return createApiClient(contract, () => ({
     todo: {
       getAll: async () => structuredClone(todos),
       create: async ({ text }) => {
-        const todo: Todo = { id: prochainId, text, done: false }
-        prochainId += 1
+        const todo: Todo = { id: nextId, text, done: false }
+        nextId += 1
         todos.push(todo)
         return todo
       },
       toggle: async ({ id }) => {
         const todo = todos.find((item) => item.id === id)
-        if (todo === undefined) throw new Error("tâche " + id + " introuvable")
+        if (todo === undefined) throw new Error(`todo ${id} not found`)
         todo.done = !todo.done
         return { ...todo }
       },
@@ -53,15 +53,15 @@ Ce qui se passe ici :
 Le store ne change pas. Seul le client change : on passe le mock à la place du vrai client.
 
 ```ts [src/api/demo.ts]
-import { creerMock } from "./mock.ts"
-import { creerStore } from "./store.ts"
+import { createMock } from "./mock.ts"
+import { createTodoStore } from "./store.ts"
 
-// Même store, même code d'interface. Seul le client est en mémoire.
-export const storeDeDemo = creerStore(
-  creerMock([{ id: 1, text: "Lire la documentation", done: false }]),
+// Same store, same UI code. Only the client is in memory.
+export const demoStore = createTodoStore(
+  createMock([{ id: 1, text: "Read the docs", done: false }]),
 )
 ```
 
-Pour basculer vers le vrai serveur, remplacez `creerMock(...)` par `creerClient()`. Le reste de l'application ne sait pas que le client a changé.
+Pour basculer vers le vrai serveur, remplacez `createMock(...)` par `createClient()`. Le reste de l'application ne sait pas que le client a changé.
 
-Étape suivante : [tester](/guide/tester).
+Étape suivante : [tester](/guide/test).

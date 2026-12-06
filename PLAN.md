@@ -28,6 +28,8 @@
 | 4 | Registry : épingle `signalcn/signals` `v1.0.1`, test d'installation depuis un projet vide | 2 | fait, PR #3 |
 | 5 | Documentation : guide débutant et référence, VitePress, français | 2 | fait, PR #4 |
 | 6 | Skill `skills/api-storecn/SKILL.md`, déploiement Pages, tag `v1.0.0` | 4, 5 | en PR #7 |
+| 7 | Docs v2 : identifiants en anglais, guides React et Vanilla, bonnes méthodes | 5, 6 | Docs v2 : en PR #10 |
+| 8 | Messages d'erreur en anglais (src, scripts, doc) | 7 | Erreurs en anglais : en PR #11 |
 
 ## Règles de coordination
 

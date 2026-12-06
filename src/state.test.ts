@@ -59,9 +59,9 @@ test("un abonné qui lève à l'abonnement : subscribe lève, et le signal reste
   assert.throws(
     () =>
       count.subscribe(() => {
-        throw new Error("abonnement")
+        throw new Error("subscription")
       }),
-    /abonnement/,
+    /subscription/,
   )
   count.set(1)
   assert.equal(count.value, 1)
@@ -83,12 +83,12 @@ test("un abonné qui lève pendant set : set lève, les autres abonnés tournent
 test("deux abonnés qui lèvent : set remonte la première erreur de l'ordre de drainage", () => {
   const count = createState(0)
   count.subscribe((v) => {
-    if (v === 1) throw new Error("premier")
+    if (v === 1) throw new Error("first")
   })
   count.subscribe((v) => {
     if (v === 1) throw new Error("second")
   })
-  assert.throws(() => count.set(1), /premier/)
+  assert.throws(() => count.set(1), /first/)
 })
 
 test("un abonné qui réécrit l'état à chaque appel lève « Cycle detected »", () => {

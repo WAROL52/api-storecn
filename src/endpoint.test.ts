@@ -41,7 +41,7 @@ function setup(initial: readonly Todo[]) {
     call: async ({ id }) => {
       counts.remove += 1
       await gates.get(id)
-      if (fail.has(id)) throw new Error(`échec ${id}`)
+      if (fail.has(id)) throw new Error(`failure ${id}`)
       const index = db.findIndex((todo) => todo.id === id)
       if (index >= 0) db.splice(index, 1)
       return { id }
@@ -95,7 +95,7 @@ test("une erreur seule restaure l'instantané", async () => {
   const { getAll, remove, fail, stateOf } = setup(initial)
   await getAll.call()
   fail.add(1)
-  await assert.rejects(remove.mutate({ input: { id: 1 } }), /échec 1/)
+  await assert.rejects(remove.mutate({ input: { id: 1 } }), /failure 1/)
   assert.deepEqual(getAll.getCached(), initial)
   assert.equal(stateOf(getAll.queryKey(undefined))?.isInvalidated, true)
 })
@@ -145,7 +145,7 @@ test("les callbacks du store passent avant ceux de l'appelant, sans les écraser
   })
   await assert.rejects(
     client.getMutationCache().build(client, options).execute({ id: 1 }),
-    /échec 1/,
+    /failure 1/,
   )
   assert.deepEqual(seen, [initial, "settled"])
 })
@@ -362,11 +362,11 @@ test("une erreur levée par optimistic lui-même : l'erreur remonte, rien n'est 
     group,
     {
       optimistic: () => {
-        throw new Error("optimiste")
+        throw new Error("optimistic")
       },
     },
   )
-  await assert.rejects(broken.mutate({ input: { id: 1 } }), /optimiste/)
+  await assert.rejects(broken.mutate({ input: { id: 1 } }), /optimistic/)
   assert.equal(group.state.inFlight, 0)
 })
 

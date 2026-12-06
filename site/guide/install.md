@@ -19,7 +19,7 @@ Le cœur ajoute ces fichiers :
 | `contract.ts` | Le contrat : `apiProcedure`, `createApiContract`, `createApiClient` |
 | `endpoint.ts` | Ce qu'un appel sait faire : `call`, `mutate`, `fetch`, vues dérivées |
 | `state.ts` | L'état local, avec `createState` |
-| `store.ts` | `createApiStore` et `createStore` |
+| `store.ts` | `createApiStore` et `queryClientOf` |
 | `index.ts` | Le point d'entrée : c'est depuis ce fichier qu'on importe |
 | `signals.ts` | Le petit moteur réactif de l'état local, copié depuis signalcn |
 
@@ -58,4 +58,4 @@ npx tsc --noEmit
 
 Si la commande ne dit rien, l'installation est propre. Si elle signale une erreur sur un fichier du paquet, vérifiez que votre `tsconfig.json` accepte les imports qui finissent par `.ts` (option `allowImportingTsExtensions`).
 
-Étape suivante : [le premier store](/guide/premier-store).
+Étape suivante : [le premier store](/guide/first-store). Pour un parcours sans React, voir [Vanilla](/guide/vanilla).
