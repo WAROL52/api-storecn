@@ -110,7 +110,7 @@ test("un endpoint personnalisé ne reprend pas le nom d'une procédure du contra
   const model = apiStore.defineModel("todo", ({ createEndpoint }) => ({
     getAll: createEndpoint<undefined, number>("getAll", () => 0),
   }))
-  assert.throws(() => apiStore.createStore(memoryClient([]), { todo: model }), /« getAll »/)
+  assert.throws(() => apiStore.createStore(memoryClient([]), { todo: model }), /"getAll"/)
 })
 
 test("deux endpoints personnalisés du même nom sont refusés", () => {
@@ -118,7 +118,7 @@ test("deux endpoints personnalisés du même nom sont refusés", () => {
     a: createEndpoint<undefined, number>("x", () => 0),
     b: createEndpoint<undefined, number>("x", () => 1),
   }))
-  assert.throws(() => apiStore.createStore(memoryClient([]), { todo: model }), /« x »/)
+  assert.throws(() => apiStore.createStore(memoryClient([]), { todo: model }), /"x"/)
 })
 
 test("createApiClient refuse un client qui ne fournit pas toutes les procédures", () => {
@@ -202,18 +202,18 @@ test("createStore refuse un modèle rangé sous une autre clé", () => {
   const userModel = apiStore.defineModel("user", ({ api }) => ({ ...api }))
   assert.throws(
     () => apiStore.createStore(memoryClient([]), { todo: userModel } as never),
-    /porte le modèle « user »/,
+    /holds the model of group "user"/,
   )
 })
 
 test("queryClientOf refuse un objet qui n'est pas un store", () => {
-  assert.throws(() => queryClientOf({}), /n'est pas un store/)
+  assert.throws(() => queryClientOf({}), /is not a store/)
 })
 
 test("createEndpoint refuse les arguments qui ne sont ni (nom, fn) ni (vue, { select })", () => {
   const model = apiStore.defineModel("todo", ({ api, createEndpoint }) => {
-    assert.throws(() => createEndpoint(42 as never, { select: () => 0 } as never), /attend/)
-    assert.throws(() => createEndpoint(api.getAll, {} as never), /attend/)
+    assert.throws(() => createEndpoint(42 as never, { select: () => 0 } as never), /expects/)
+    assert.throws(() => createEndpoint(api.getAll, {} as never), /expects/)
     return { ...api }
   })
   apiStore.createStore(memoryClient([]), { todo: model })

@@ -86,7 +86,7 @@ const storeQueryClients = new WeakMap<object, QueryClient>()
 // Le QueryClient d'un store créé par createStore.
 export function queryClientOf(store: object): QueryClient {
   const client = storeQueryClients.get(store)
-  if (!client) throw new Error("api-storecn : cet objet n'est pas un store créé par createStore")
+  if (!client) throw new Error("api-storecn: this object is not a store created by createStore")
   return client
 }
 
@@ -95,7 +95,7 @@ export function createApiStore<C extends ApiContract>(contract: C): ApiStore<C> 
     contract,
     defineModel: (group, factory) => {
       if (!hasOwn(contract, group)) {
-        throw new Error(`api-storecn : le groupe « ${group} » n'existe pas dans le contrat`)
+        throw new Error(`api-storecn: group "${group}" does not exist in the contract`)
       }
       return { group, factory }
     },
@@ -122,10 +122,10 @@ function buildStore(
   for (const [group, definition] of entries) {
     const groupContract = hasOwn(contract, group) ? contract[group] : undefined
     if (groupContract === undefined) {
-      throw new Error(`api-storecn : le groupe « ${group} » n'existe pas dans le contrat`)
+      throw new Error(`api-storecn: group "${group}" does not exist in the contract`)
     }
     if (definition.group !== group) {
-      throw new Error(`api-storecn : la clé « ${group} » porte le modèle « ${definition.group} »`)
+      throw new Error(`api-storecn: key "${group}" holds the model of group "${definition.group}"`)
     }
 
     const procedures = Object.keys(groupContract)
@@ -170,21 +170,17 @@ function modelEndpointFactory(
   function createModelEndpoint(first: unknown, second: unknown): unknown {
     if (typeof first === "string") {
       if (hasOwn(groupContract, first)) {
-        throw new Error(
-          `api-storecn : « ${first} » est déjà une procédure du groupe « ${group.name} »`,
-        )
+        throw new Error(`api-storecn: "${first}" is already a procedure of group "${group.name}"`)
       }
       if (customNames.has(first)) {
-        throw new Error(
-          `api-storecn : l'endpoint « ${first} » est défini deux fois dans « ${group.name} »`,
-        )
+        throw new Error(`api-storecn: endpoint "${first}" is defined twice in "${group.name}"`)
       }
       customNames.add(first)
       // Les surcharges garantissent le type de fn ; le cast ne sert qu'à l'implémentation.
       return createCustomEndpoint(first, second as (input: unknown) => unknown, group)
     }
     if (!isReadableEndpoint(first) || !isSelectOption(second)) {
-      throw new Error("api-storecn : createEndpoint attend (nom, fn) ou (vue, { select })")
+      throw new Error("api-storecn: createEndpoint expects (name, fn) or (view, { select })")
     }
     return createDerivedEndpoint(first, second.select)
   }

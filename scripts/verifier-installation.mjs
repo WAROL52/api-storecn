@@ -48,14 +48,14 @@ async function lancer(commande, args, cwd) {
 
 const registre = JSON.parse(await readFile(join(racine, "registry.json"), "utf8"))
 const item = registre.items.find((i) => i.name === NOM_ITEM)
-if (!item) throw new Error(`item ${NOM_ITEM} absent de registry.json`)
+if (!item) throw new Error(`item ${NOM_ITEM} is missing from registry.json`)
 
 const dependanceSignalcn = item.registryDependencies.find((d) => d.startsWith("WAROL52/signalcn/"))
 console.log("1. Registry")
-verifier(dependanceSignalcn !== undefined, "registryDependencies contient une dépendance signalcn")
+verifier(dependanceSignalcn !== undefined, "registryDependencies contains a signalcn dependency")
 verifier(
   dependanceSignalcn?.includes("#"),
-  `la dépendance signalcn est épinglée (${dependanceSignalcn ?? "absente"})`,
+  `the signalcn dependency is pinned (${dependanceSignalcn ?? "missing"})`,
 )
 
 async function construireRegistreLocal(dossier) {
@@ -146,25 +146,25 @@ try {
   await creerProjetVide(dossier)
   const { cheminItem, fichiers } = await construireRegistreLocal(racineTemporaire)
 
-  console.log(`2. Installation (${avecReseau ? "avec" : "sans"} réseau GitHub)`)
+  console.log(`2. Installation (${avecReseau ? "with" : "without"} GitHub network)`)
   const installation = await lancer(
     "npx",
     ["--yes", SHADCN, "add", cheminItem, "--yes", "--overwrite"],
     dossier,
   )
-  verifier(installation.code === 0, `shadcn add ${SHADCN} termine sans erreur`)
+  verifier(installation.code === 0, `shadcn add ${SHADCN} finishes without error`)
   if (installation.code !== 0) console.log(installation.sortie.slice(-2000))
 
-  console.log("3. Fichiers installés")
+  console.log("3. Installed files")
   for (const f of fichiers) {
     const cible = f.target.replace(/^~\//, "")
     const installe = await readFile(join(dossier, cible), "utf8").catch(() => null)
-    verifier(installe !== null, `${cible} est présent`)
-    verifier(installe === f.content, `${cible} a le contenu du registry`)
+    verifier(installe !== null, `${cible} is present`)
+    verifier(installe === f.content, `${cible} has the registry content`)
   }
   if (!avecReseau) {
     const signals = await readFile(join(dossier, "signals.ts"), "utf8").catch(() => null)
-    verifier(signals !== null, "signals.ts (dépendance signalcn) est présent")
+    verifier(signals !== null, "signals.ts (signalcn dependency) is present")
   }
   const versionInstallee = await readFile(
     join(dossier, "node_modules/@tanstack/query-core/package.json"),
@@ -174,24 +174,24 @@ try {
     .catch(() => null)
   verifier(
     versionInstallee === "5.106.1",
-    `@tanstack/query-core installé en 5.106.1 (${versionInstallee ?? "absent"})`,
+    `@tanstack/query-core installed at 5.106.1 (${versionInstallee ?? "missing"})`,
   )
 
-  console.log("4. Compilation du projet installé")
+  console.log("4. Compiling the installed project")
   const tsc = join(racine, "node_modules/typescript/bin/tsc")
   const compilation = await lancer(
     process.execPath,
     [tsc, "-p", "tsconfig.json", "--noEmit"],
     dossier,
   )
-  verifier(compilation.code === 0, "tsc compile le projet installé sans erreur")
+  verifier(compilation.code === 0, "tsc compiles the installed project without error")
   if (compilation.code !== 0) console.log(compilation.sortie.slice(-2000))
 } finally {
   await rm(racineTemporaire, { recursive: true, force: true })
 }
 
 if (echecs.length > 0) {
-  console.log(`\nTest d'installation en échec : ${echecs.length} vérification(s).`)
+  console.log(`\nInstallation test failed: ${echecs.length} check(s).`)
   process.exit(1)
 }
-console.log("\nTest d'installation réussi.")
+console.log("\nInstallation test passed.")

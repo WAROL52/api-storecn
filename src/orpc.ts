@@ -25,12 +25,12 @@ export function convertOrpcContractToApiContract<const C extends AnyContractRout
   const result: Record<string, Record<string, ApiProcedure>> = {}
   for (const [group, procedures] of groups) {
     if (!isRecord(procedures)) {
-      throw new Error(`api-storecn : le groupe « ${group} » n'est pas un routeur oRPC`)
+      throw new Error(`api-storecn: group "${group}" is not an oRPC router`)
     }
     const groupResult: Record<string, ApiProcedure> = {}
     for (const [procedure, definition] of Object.entries(procedures)) {
       if (!isRecord(definition) || !("~orpc" in definition)) {
-        throw new Error(`api-storecn : « ${group}.${procedure} » n'est pas une procédure oRPC`)
+        throw new Error(`api-storecn: "${group}.${procedure}" is not an oRPC procedure`)
       }
       groupResult[procedure] = {}
     }

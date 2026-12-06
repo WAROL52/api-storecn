@@ -84,14 +84,14 @@ test("chaque procédure expose lecture et écriture, sans kind", () => {
 test("une procédure oRPC mal formée est refusée à la conversion", () => {
   assert.throws(
     () => convertOrpcContractToApiContract({ todo: { getAll: {} } } as never),
-    /n'est pas une procédure oRPC/,
+    /is not an oRPC procedure/,
   )
 })
 
 test("un groupe qui n'est pas un routeur oRPC est refusé à la conversion", () => {
   assert.throws(
     () => convertOrpcContractToApiContract({ todo: 42 } as never),
-    /n'est pas un routeur oRPC/,
+    /is not an oRPC router/,
   )
 })
 

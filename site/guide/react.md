@@ -138,7 +138,7 @@ test("the list shows the cached todos", () => {
 
 ## Pièges fréquents
 
-- « useStore doit être appelé sous StoreProvider » : le composant est rendu hors de `StoreProvider`. Placez le provider plus haut dans l'arbre.
+- "useStore must be called under StoreProvider" : le composant est rendu hors de `StoreProvider`. Placez le provider plus haut dans l'arbre.
 - Un store créé dans un composant : chaque rendu crée un cache neuf, et les données se rechargent sans cesse. Créez-le hors du composant.
 - `call()` dans un composant : un composant lit avec `useQuery` et `queryOptions()`. `call()` est pour le code hors React.
 
