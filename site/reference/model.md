@@ -2,6 +2,8 @@
 
 Un modèle décrit ce que le store expose pour un groupe. Il est créé avec `defineModel` et prend la forme d'une fabrique : elle reçoit un contexte, et renvoie l'objet que les composants liront.
 
+Pour définir plusieurs modèles et les assembler dans un store, voir le guide [Modèles](/guide/models).
+
 ## `defineModel(group, factory)`
 
 ```ts

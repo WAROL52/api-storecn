@@ -241,6 +241,7 @@ Raison : la vue n'a pas de clé de cache propre à écrire, elle lit celle du pa
 
 ## Pour aller plus loin
 
+- Le guide [Modèles : définir et assembler](/guide/models), pour créer et assembler les modèles.
 - Le parcours [React](/guide/react) ou [Vanilla](/guide/vanilla).
 - La [référence du modèle](/reference/model), où sont décrites toutes les méthodes d'un endpoint.
 - Le [glossaire](/glossary) pour le vocabulaire du projet.
