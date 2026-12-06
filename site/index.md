@@ -7,10 +7,10 @@ hero:
   actions:
     - theme: brand
       text: Commencer le guide
-      link: /guide/installer
+      link: /guide/install
     - theme: alt
       text: Pourquoi ce paquet ?
-      link: /pourquoi
+      link: /why
 features:
   - title: Un seul contrat
     details: Les types de chaque appel sont écrits à un seul endroit. Le client, le store et le mock les réutilisent.
@@ -28,7 +28,10 @@ Ce n'est pas une dépendance npm classique. Comme avec shadcn/ui, la commande d'
 
 ## Par où commencer
 
-- Si vous ne savez pas ce qu'est un store ou un contrat : lisez [pourquoi ce paquet existe](/pourquoi).
-- Si vous voulez essayer tout de suite : suivez le [guide pas à pas](/guide/installer).
-- Si vous cherchez une fonction précise : allez dans la [référence](/reference/contrat).
-- Si un mot vous arrête : le [glossaire](/glossaire) explique le vocabulaire.
+- Si vous ne savez pas ce qu'est un store ou un contrat : lisez [pourquoi ce paquet existe](/why).
+- Si vous voulez essayer tout de suite : suivez le [guide pas à pas](/guide/install).
+- Si vous utilisez React : suivez le [guide React](/guide/react).
+- Si vous n'utilisez pas de framework : suivez le [guide Vanilla](/guide/vanilla).
+- Si vous voulez éviter les erreurs courantes : lisez [les bonnes méthodes](/guide/best-practices).
+- Si vous cherchez une fonction précise : allez dans la [référence](/reference/contract).
+- Si un mot vous arrête : le [glossaire](/glossary) explique le vocabulaire.

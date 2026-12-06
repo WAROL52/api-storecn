@@ -4,20 +4,20 @@ Le contrat décrit la forme de l'API. Il ne contient aucun code : c'est une vale
 
 ## Les fonctions
 
-### `apiProcedure<Entree, Sortie>()`
+### `apiProcedure<Input, Output>()`
 
 Déclare un appel. Le premier paramètre de type est l'entrée, le second la sortie. Pour un appel sans entrée, mettez `undefined`.
 
 ```ts
-apiProcedure<undefined, Todo[]>()          // lire la liste, sans entrée
-apiProcedure<{ id: number }, Todo>()       // lire une tâche par son id
+apiProcedure<undefined, Todo[]>()   // list the todos, no input
+apiProcedure<{ id: number }, Todo>() // read one todo by its id
 ```
 
 ::: warning Types seulement
 `apiProcedure` ne garde ni l'entrée ni la sortie à l'exécution. Elle ne valide rien. La validation reste celle de votre serveur.
 :::
 
-### `createApiContract(objet)`
+### `createApiContract(object)`
 
 Assemble les groupes. Elle renvoie le même objet, mais avec les types précis : c'est ce qui permet à TypeScript de connaître chaque appel.
 
@@ -35,31 +35,32 @@ Assemble les groupes. Elle renvoie le même objet, mais avec les types précis :
 
 Le type du client se déduit du contrat : vous n'avez rien à recopier.
 
-```ts [src/exemples/contrat-reference.ts]
+```ts [src/examples/contract-reference.ts]
 import { type ApiClient, apiProcedure, createApiContract } from "../../index.ts"
 
-interface Ligne {
-  produit: string
-  quantite: number
+interface CartLine {
+  product: string
+  quantity: number
 }
 
-export const contratPanier = createApiContract({
-  panier: {
-    lister: apiProcedure<undefined, Ligne[]>(),
-    ajouter: apiProcedure<Ligne, void>(),
+export const cartContract = createApiContract({
+  cart: {
+    list: apiProcedure<undefined, CartLine[]>(),
+    add: apiProcedure<CartLine, void>(),
   },
-  compte: {
-    moi: apiProcedure<undefined, { nom: string }>(),
+  account: {
+    me: apiProcedure<undefined, { name: string }>(),
   },
 })
 
-// Le type du client se déduit du contrat.
-export type ClientPanier = ApiClient<typeof contratPanier>
+// The client type is derived from the contract.
+export type CartClient = ApiClient<typeof cartContract>
 ```
 
 ## Règles
 
 - Un groupe a un nom, par exemple `todo`. Un nom de procédure ne peut pas être répété dans un même groupe.
-- Une procédure ne dit pas si elle lit ou écrit. Le choix se fait à l'appel : `call` pour lire, `mutate` pour écrire. Voir le [store](/reference/store).
+- Une procédure ne dit pas si elle lit ou écrit. Le choix se fait à l'appel : `call` ou `fetch` pour lire, `mutate` pour écrire. Voir le [store](/reference/store).
+- Nommez les procédures par un verbe anglais, comme `getAll` ou `create`. Voir [les bonnes méthodes](/guide/best-practices).
 
 Suite : [le client](/reference/client).
