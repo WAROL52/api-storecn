@@ -2,14 +2,8 @@
 
 ## Travailler dans un worktree
 
-Chaque agent a ses propres modifications : ne travaillez jamais directement dans le checkout principal.
-
-- Avant toute modification, créez un worktree dédié depuis `develop` :
-  `git worktree add .claude/worktrees/<sujet> -b <branche> develop`
-- Faites toutes les modifications, tests et commits dans ce worktree.
-- Ne modifiez pas le checkout principal, ni le worktree d'un autre agent.
-- Un worktree a son propre `node_modules` : lancez `pnpm install` dedans avant de tester.
-- Ne supprimez pas `.claude/worktrees/` : d'autres agents peuvent y travailler.
+Les worktrees d'équipe se gèrent avec le skill `worktree-team` (`team spawn`, `team submit`).
+Ne travaillez jamais dans le checkout principal, ni dans le worktree d'un autre agent.
 
 ## Commandes
 
