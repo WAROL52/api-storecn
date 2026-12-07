@@ -4,6 +4,9 @@ import { oc } from "@orpc/contract"
 import { z } from "zod"
 import { convertOrpcContractToApiContract } from "./orpc.ts"
 
+type ProcedureErrors = { "~errors": string[] }
+type Converted = Record<string, Record<string, ProcedureErrors>>
+
 // Cas limites du convertisseur de contrat. Les comportements "cible post-fix"
 // (singleton isolé / errorMap manquant ou non-record) sont épinglés tels que
 // demandés : ils peuvent être rouges tant que le correctif Alice n'est pas
@@ -55,21 +58,21 @@ test("procédure sans ~orpc -> erreur explicite procédure", () => {
 test("~orpc present mais errorMap manquant -> codes [] sans throw (cible post-fix Alice)", () => {
   const result = convertOrpcContractToApiContract({
     todo: { getAll: { "~orpc": {} } },
-  } as never)
+  } as never) as unknown as { todo: { getAll: ProcedureErrors } }
   assert.deepEqual(result.todo.getAll["~errors"], [])
 })
 
 test("~orpc present mais errorMap null (non-record) -> codes [] sans throw (cible post-fix Alice)", () => {
   const result = convertOrpcContractToApiContract({
     todo: { getAll: { "~orpc": { errorMap: null } } },
-  } as never)
+  } as never) as unknown as { todo: { getAll: ProcedureErrors } }
   assert.deepEqual(result.todo.getAll["~errors"], [])
 })
 
 test("~orpc present mais errorMap string (non-record) -> codes [] sans throw (cible post-fix Alice)", () => {
   const result = convertOrpcContractToApiContract({
     todo: { getAll: { "~orpc": { errorMap: "x" } } },
-  } as never)
+  } as never) as unknown as { todo: { getAll: ProcedureErrors } }
   assert.deepEqual(result.todo.getAll["~errors"], [])
 })
 
@@ -91,7 +94,10 @@ test("contrat mixte reel via oc (2 groupes + 1 singleton) -> seules les cles des
     },
     lone: singleton,
   }
-  const result = convertOrpcContractToApiContract(contract as never)
+  const result = convertOrpcContractToApiContract(contract as never) as unknown as {
+    todo: Record<string, ProcedureErrors>
+    health: Record<string, ProcedureErrors>
+  }
   assert.deepEqual(Object.keys(result).sort(), ["health", "todo"])
   assert.deepEqual(Object.keys(result.todo).sort(), ["create", "getAll"])
   assert.deepEqual(Object.keys(result.health).sort(), ["ping"])
@@ -115,19 +121,18 @@ test("les cles de codes sont preservees quand errorMap a des schemas (codes seul
   assert.deepEqual(result.todo.ping["~errors"], [])
 })
 
-// Au-dela des cas cibles listés : crashs nus (TypeError) observés sur le code
-// actuel. Ces tests documentent l'état présent ; ils ne prescrivent pas le
-// comportement final (à traiter/clarifier côté fix).
-test("etat actuel (crash nu) : ~orpc null -> TypeError illisible", () => {
+// Au-dela des cas cibles listés : meta ~orpc invalide (null / non-record).
+// Comportement actuel après fix : erreur explicite (plus un TypeError nu).
+test("~orpc null -> erreur explicite metadata invalide", () => {
   assert.throws(
     () => convertOrpcContractToApiContract({ todo: { getAll: { "~orpc": null } } } as never),
-    TypeError,
+    /oRPC procedure metadata is missing or invalid/,
   )
 })
 
-test("etat actuel (crash nu) : ~orpc string (non-record) -> TypeError illisible", () => {
+test("~orpc string (non-record) -> erreur explicite metadata invalide", () => {
   assert.throws(
     () => convertOrpcContractToApiContract({ todo: { getAll: { "~orpc": "x" } } } as never),
-    TypeError,
+    /oRPC procedure metadata is missing or invalid/,
   )
 })

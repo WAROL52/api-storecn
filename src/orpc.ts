@@ -41,7 +41,9 @@ export function convertOrpcContractToApiContract<const C extends AnyContractRout
     // Singleton top-level : la valeur est elle-même une procédure oRPC (`~orpc`).
     // On l'exclut (pas un groupe) plutôt que de la traiter comme un routeur.
     if (isRecord(procedures) && "~orpc" in procedures) continue
-    if (!isRecord(procedures)) {
+    // Un tableau est un objet mais pas un routeur nommable : le rejeter
+    // explicitement (sinon il serait itéré comme un record vide/dégénéré).
+    if (!isRecord(procedures) || Array.isArray(procedures)) {
       throw new Error(`api-storecn: group "${group}" is not an oRPC router`)
     }
     const groupResult: Record<string, ApiProcedure> = {}
