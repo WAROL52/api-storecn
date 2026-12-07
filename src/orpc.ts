@@ -12,8 +12,13 @@ export type OrpcErrorsOf<P> = P extends { readonly "~orpc": { readonly errorMap:
   ? { readonly [K in keyof M & string]: Record<never, never> }
   : Record<never, never>
 
+// Un singleton oRPC est une procédure au niveau racine (la valeur porte `~orpc`),
+// pas un groupe de procédures. Il n'est pas convertible en groupe api-store et
+// reste appelé en client oRPC direct ; on l'exclut du contrat converti.
+type IsOrpcProcedure<P> = P extends { readonly "~orpc": unknown } ? true : false
+
 export type ApiContractFromOrpc<C extends AnyContractRouter> = {
-  readonly [G in keyof C]: {
+  readonly [G in keyof C as IsOrpcProcedure<C[G]> extends true ? never : G]: {
     readonly [P in keyof C[G]]: ApiProcedure<
       InferContractRouterInputs<C>[G & keyof InferContractRouterInputs<C>][P &
         keyof InferContractRouterInputs<C>[G & keyof InferContractRouterInputs<C>]],
@@ -25,12 +30,17 @@ export type ApiContractFromOrpc<C extends AnyContractRouter> = {
 }
 
 // Contrat oRPC -> ApiContract. Valeur à l'exécution : une entrée par procédure, avec les codes de son errorMap.
+// Les singletons top-level (procédure avec `~orpc`, ex. healthCheck/privateData)
+// sont exclus : ce ne sont pas des groupes. Ils restent en client oRPC direct.
 export function convertOrpcContractToApiContract<const C extends AnyContractRouter>(
   contract: C,
 ): ApiContractFromOrpc<C> {
   const groups: [string, unknown][] = Object.entries(contract)
   const result: Record<string, Record<string, ApiProcedure>> = {}
   for (const [group, procedures] of groups) {
+    // Singleton top-level : la valeur est elle-même une procédure oRPC (`~orpc`).
+    // On l'exclut (pas un groupe) plutôt que de la traiter comme un routeur.
+    if (isRecord(procedures) && "~orpc" in procedures) continue
     if (!isRecord(procedures)) {
       throw new Error(`api-storecn: group "${group}" is not an oRPC router`)
     }
@@ -47,10 +57,17 @@ export function convertOrpcContractToApiContract<const C extends AnyContractRout
   return result as ApiContractFromOrpc<C>
 }
 
-// Codes déclarés par oc.errors(...) : les clés de errorMap, toujours présent dans ~orpc.
+// Codes déclarés par oc.errors(...) : les clés de errorMap. errorMap peut être
+// absent ou non-record sur certaines procédures -> [] (pas de codes déclarés).
+// Une meta ~orpc absente/invalide est une erreur claire.
 function errorCodesOf(definition: Record<string, unknown>): string[] {
-  const meta = definition["~orpc"] as { readonly errorMap: Record<string, unknown> }
-  return Object.keys(meta.errorMap)
+  const meta = definition["~orpc"]
+  if (!isRecord(meta)) {
+    throw new Error("api-storecn: oRPC procedure metadata is missing or invalid")
+  }
+  const errorMap = (meta as Record<string, unknown>)["errorMap"]
+  if (!isRecord(errorMap)) return []
+  return Object.keys(errorMap)
 }
 
 // Client oRPC -> ApiClient. Une procédure oRPC est déjà (input, options?) => Promise<output>.
