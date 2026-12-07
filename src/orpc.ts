@@ -58,7 +58,10 @@ export type ApiClientFromOrpc<T> = T extends (...args: infer A) => Promise<infer
   ? (input: A[0]) => Promise<O>
   : { readonly [K in keyof T]: ApiClientFromOrpc<T[K]> }
 
-// Les appels passent par un proxy : une ORPCError levée devient une ApiError de même code, données et defined.
+// Les appels passent par un proxy : une ORPCError levée devient une ApiError
+// de même code et données. Un throw synchrone est rejeté de la même façon
+// (les procédures oRPC renvoient des Promises) ; une valeur non-Promise
+// retournée telle quelle passe inchangée.
 export function convertOrpcClientToApiClient<T>(client: T): ApiClientFromOrpc<T> {
   return wrapNode(client) as ApiClientFromOrpc<T>
 }
@@ -69,12 +72,16 @@ function wrapNode(node: unknown): unknown {
     get: (target, key) => wrapNode(Reflect.get(target, key)),
     apply: (target, thisArg, args: unknown[]) => {
       const fn: unknown = target
-      const result: unknown = Reflect.apply(fn as (...a: unknown[]) => unknown, thisArg, args)
-      return result instanceof Promise
-        ? result.catch((error: unknown) => {
-            throw toApiError(error)
-          })
-        : result
+      try {
+        const result: unknown = Reflect.apply(fn as (...a: unknown[]) => unknown, thisArg, args)
+        return result instanceof Promise
+          ? result.catch((error: unknown) => {
+              throw toApiError(error)
+            })
+          : result
+      } catch (error) {
+        return Promise.reject(toApiError(error))
+      }
     },
   })
 }
