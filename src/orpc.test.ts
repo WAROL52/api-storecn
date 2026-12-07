@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
+import type { AnyContractRouter } from "@orpc/contract"
 import { oc } from "@orpc/contract"
 import { createRouterClient, implement } from "@orpc/server"
 import { z } from "zod"
@@ -113,4 +114,66 @@ test("un groupe client qui est une fonction (proxy oRPC réel) reste résolu", a
   const todoModel = apiStore.defineModel("todo", ({ api }) => ({ ...api }))
   const store = apiStore.createStore(apiClient, { todo: todoModel })
   assert.deepEqual(await store.todo.getAll.call(), seed)
+})
+
+test("un contrat mixte (groupes + singletons top-level) convertit les groupes et exclut les singletons", () => {
+  const mixedContract = {
+    healthCheck: oc.output(z.object({ ok: z.boolean() })),
+    todo: {
+      getAll: oc.output(z.array(todoSchema)),
+      create: oc
+        .errors({ CONFLICT: { message: "Conflict" } })
+        .input(z.object({ text: z.string() }))
+        .output(todoSchema),
+    },
+    privateData: oc.output(z.object({ secret: z.string() })),
+  }
+
+  const converted = convertOrpcContractToApiContract(mixedContract)
+
+  // Singletons exclus (ce ne sont pas des groupes api-store).
+  assert.deepEqual(Object.keys(converted).sort(), ["todo"])
+  assert.equal("healthCheck" in converted, false)
+  assert.equal("privateData" in converted, false)
+
+  // Groupes normaux présents avec leurs codes d'erreur.
+  assert.deepEqual(Object.keys(converted.todo).sort(), ["create", "getAll"])
+  assert.deepEqual(converted.todo.getAll["~errors"], [])
+  assert.deepEqual(converted.todo.create["~errors"], ["CONFLICT"])
+
+  // Le contrat converti reste utilisable par le store (cas todo seul toujours OK).
+  const apiStore = createApiStore(converted)
+  const todoModel = apiStore.defineModel("todo", ({ api }) => ({ ...api }))
+  assert.throws(
+    // @ts-expect-error un singleton exclu n'est pas un groupe du contrat converti
+    () => apiStore.defineModel("healthCheck", () => ({})),
+    /does not exist in the contract/,
+  )
+  void todoModel
+})
+
+test("une procédure sans errorMap expose des codes vides (pas de throw)", () => {
+  const contractWithoutErrorMap = {
+    todo: {
+      // Procédure oRPC valide (meta ~orpc présente) mais sans errorMap.
+      getAll: { "~orpc": { route: { method: "GET", path: "/todo" } } },
+    },
+  }
+
+  const converted = convertOrpcContractToApiContract(
+    contractWithoutErrorMap as never,
+  ) as unknown as { todo: { getAll: { "~errors": string[] } } }
+  assert.deepEqual(converted.todo.getAll["~errors"], [])
+})
+
+test("une meta ~orpc invalide (non-record) est refusée clairement", () => {
+  const bad = {
+    todo: {
+      getAll: { "~orpc": "nope" },
+    },
+  }
+  assert.throws(
+    () => convertOrpcContractToApiContract(bad as unknown as AnyContractRouter),
+    /oRPC procedure metadata is missing or invalid/,
+  )
 })

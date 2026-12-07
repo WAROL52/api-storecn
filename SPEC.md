@@ -269,13 +269,15 @@ Décisions prises à l'implémentation, à valider :
 ## 21. Adaptateur oRPC (implémenté, sous-chemin `orpc`)
 
 - `convertOrpcContractToApiContract(contrat)` : aucun `kind`. Chaque procédure devient une entrée vide typée par les schémas oRPC. Un groupe qui n'est pas un routeur oRPC, ou une procédure sans marque oRPC, est refusé à l'exécution. Lire ou écrire se décide à l'appel (§24).
+- Les **singletons top-level** (une procédure oRPC à la racine du contrat, ex. `healthCheck`/`privateData` : la valeur porte elle-même `~orpc`) ne sont pas des groupes. Ils sont exclus du contrat converti, au runtime comme au type (`ApiContractFromOrpc`), et restent appelés en client oRPC direct. Un contrat mixte (groupes + singletons) se convertit donc sans erreur.
+- Les codes d'erreur viennent de `errorMap` (`~orpc.errorMap`). Si `errorMap` est absent ou non-record, la procédure expose `[]` (pas de codes déclarés) ; une meta `~orpc` absente/invalide est refusée clairement.
 - `convertOrpcClientToApiClient(client)` : une procédure oRPC est déjà `(input, options?) => Promise<sortie>`. Le type se déduit du client, sans repasser par le contrat. La conversion est une identité à l'exécution.
 - Les types de entrée et sortie viennent de `InferContractRouterInputs` et `InferContractRouterOutputs` (types seulement). Le cœur n'importe rien d'oRPC.
 - `@orpc/contract` est une peer dependency optionnelle, pour les types.
 - Le fichier est `src/orpc.ts` ; l'exposition en `api-storecn/orpc` viendra avec le paquet (`exports`).
 
 **Vérifié :**
-- `src/orpc.test.ts` : tests sur un routeur oRPC réel (`implement` + `createRouterClient`, validation Zod comprise), et un test sur un groupe client en forme de fonction (§24).
+- `src/orpc.test.ts` : tests sur un routeur oRPC réel (`implement` + `createRouterClient`, validation Zod comprise), un test sur un groupe client en forme de fonction (§24), un contrat mixte groupes + singletons top-level (singletons exclus, groupes/codes conservés), et le cas `errorMap` manquant / meta `~orpc` invalide.
 - Contrat HIVELAB `todo.contract.ts` : typecheck contre le vrai contrat, avec une vérification temporaire supprimée ensuite. Le test n'a pas été exécuté à l'exécution, parce que les fichiers HIVELAB importent sans extension et ne se chargent pas dans Node.
 
 **Écart avec le plan :** le test d'intégration tourne sur un routeur miroir dans ce dépôt, pas sur le contrat HIVELAB lui-même. Lancer le vrai contrat à l'exécution demande un chemin partagé ou un paquet installé dans HIVELAB.
