@@ -9,7 +9,9 @@ Le fichier s'appelle `orpc.ts`. Il est fourni par le paquet optionnel `api-store
 - `convertOrpcContractToApiContract(orpcContract)` : renvoie un contrat api-storecn, à partir d'un routeur de contrat oRPC.
 - `convertOrpcClientToApiClient(orpcClient)` : renvoie un client api-storecn, à partir du client oRPC.
 
-À l'exécution, la première ne fait que vérifier la forme : chaque procédure doit être un contrat oRPC, sinon elle lève une erreur. Les types, eux, viennent directement de votre contrat oRPC.
+À l'exécution, la première vérifie la forme : chaque entrée d'un groupe doit être une procédure oRPC, sinon elle lève une erreur. Les types, eux, viennent directement de votre contrat oRPC.
+
+Un **singleton** top-level (une procédure oRPC posée à la racine du contrat, comme `healthCheck` ou `privateData`) n'est pas un groupe : il est exclu du contrat converti (runtime et type) et reste appelé avec le client oRPC direct. Un contrat mixte (groupes + singletons) se convertit donc normalement.
 
 ## Exemple
 
